@@ -1,10 +1,13 @@
 ---
 layout: post
 title: "From External Memory to Fast and Slow Learning: How I Understand the Next Step for Continual Learning Agents"
-
+lang: en
+other_lang: zh-CN
+translation: /2026/06/04/continuous-learning-agent.html
+translation_label: 中文版
+topic: Agent memory
+description: How external memory, model adaptation, and fast and slow learning might fit together in a personal agent.
 ---
-
-[中文版]({{ '/2026/06/04/continuous-learning-agent.html' | relative_url }})
 
 Recently I have been reading several papers on continual learning, agent memory, and model adaptation. They do not study exactly the same object, but when placed together, they form an interesting line of thought: if we want AI agents to do more than complete one-off tasks, and instead gradually adapt to users, accumulate experience, and correct their behavior over long-term use, how should they actually "learn"?
 

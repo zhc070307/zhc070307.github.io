@@ -1,19 +1,5 @@
-<!DOCTYPE html>
-<html lang="{{ page.lang }}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page.title | escape }} · {{ site.title | escape }}</title>
-  <link rel="alternate" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">
-  <link rel="stylesheet" href="{{ '/assets/chinese-llm-writing/article.css' | relative_url }}">
-  <script defer src="{{ '/assets/chinese-llm-writing/syntax.js' | relative_url }}"></script>
-</head>
-<body>
+---
+layout: site
+---
 <div id="progress"></div>
 {{ content }}
-<footer>
-  <a href="{{ '/blog.html' | relative_url }}">{% if page.lang == 'en' %}Back to the blog{% else %}返回博客{% endif %}</a>
-  <a lang="{{ page.other_lang }}" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">{{ page.translation_label }}</a>
-</footer>
-</body>
-</html>

@@ -5,22 +5,13 @@ lang: en
 other_lang: zh-CN
 translation: /2026/11/24/chinese-llm-writing.html
 translation_label: 中文版
+topic: Language models
+description: What makes model-written Chinese sound distinctive? We compare six models with 2,628 human answers using compression, syntax, and blinded reader judgments.
+preview_chart:
+  - {label: Human baseline, value: "50.0"}
+  - {label: Continue a human opening, value: "83.8"}
+  - {label: Default answer, value: "90.0"}
 ---
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="{{ '/blog.html' | relative_url }}">← Blog</a>
-    <nav class="toc-links">
-      <a href="#sec-compression">Compression</a>
-      <a href="#sec-mechanism">What drives 90%?</a>
-      <a href="#sec-prompt-blind">Prompts and readers</a>
-      <a href="#sec-syntax">Syntax</a>
-      <a href="#sec-thinking">Thinking mode</a>
-      <a href="#sec-discussion">Discussion</a>
-    </nav>
-    <a lang="{{ page.other_lang }}" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">{{ page.translation_label }}</a>
-  </div>
-</header>
-
 <section class="hero">
   <span class="kicker">Empirical research · Chinese language models</span>
   <h1>{{ page.title | escape }}</h1>
@@ -33,6 +24,15 @@ translation_label: 中文版
     <span>Models: DeepSeek · Gemini · GPT · Qwen · Kimi · GLM</span>
   </div>
 </section>
+
+<nav class="toc-links" aria-label="Sections">
+      <a href="#sec-compression">Compression</a>
+      <a href="#sec-mechanism">What drives 90%?</a>
+      <a href="#sec-prompt-blind">Prompts and readers</a>
+      <a href="#sec-syntax">Syntax</a>
+      <a href="#sec-thinking">Thinking mode</a>
+      <a href="#sec-discussion">Discussion</a>
+    </nav>
 
 <section class="kpi-strip">
   <div class="kpi-card">

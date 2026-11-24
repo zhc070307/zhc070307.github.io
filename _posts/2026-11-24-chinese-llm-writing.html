@@ -7,21 +7,6 @@ translation: /2026/11/24/chinese-llm-writing-en.html
 translation_label: English version
 hidden: true
 ---
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="{{ '/blog.html' | relative_url }}">← 博客</a>
-    <nav class="toc-links">
-      <a href="#sec-compression">压缩测量</a>
-      <a href="#sec-mechanism">90% 的构成</a>
-      <a href="#sec-prompt-blind">提示词与盲测</a>
-      <a href="#sec-syntax">去词句法</a>
-      <a href="#sec-thinking">思考模式回弹</a>
-      <a href="#sec-discussion">讨论与边界</a>
-    </nav>
-    <a lang="{{ page.other_lang }}" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">{{ page.translation_label }}</a>
-  </div>
-</header>
-
 <section class="hero">
   <span class="kicker">Empirical Research · 中文大语言模型</span>
   <h1>{{ page.title | escape }}</h1>
@@ -34,6 +19,15 @@ hidden: true
     <span>涉及模型：DeepSeek · Gemini · GPT · Qwen · Kimi · GLM</span>
   </div>
 </section>
+
+<nav class="toc-links" aria-label="文章目录">
+      <a href="#sec-compression">压缩测量</a>
+      <a href="#sec-mechanism">90% 的构成</a>
+      <a href="#sec-prompt-blind">提示词与盲测</a>
+      <a href="#sec-syntax">去词句法</a>
+      <a href="#sec-thinking">思考模式回弹</a>
+      <a href="#sec-discussion">讨论与边界</a>
+    </nav>
 
 <section class="kpi-strip">
   <div class="kpi-card">
