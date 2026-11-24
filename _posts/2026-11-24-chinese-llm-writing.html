@@ -6,19 +6,13 @@ other_lang: en
 translation: /2026/11/24/chinese-llm-writing-en.html
 translation_label: English version
 hidden: true
+subject: "Empirical Research · 中文大语言模型"
+deck: >-
+  大模型默认的中文表达究竟是脱离人类语言的“机器方言”，还是在人类语言空间某一侧的多维过度集中？我们通过跨字典无损压缩、人类盲测、双解析器去词句法与思考模式开关对照，对这一问题做了一组实证拆解。
+study_notes:
+  - "基准语料：558 道知乎历史题 · 2,628 份 2020 年前人类回答"
+  - "涉及模型：DeepSeek · Gemini · GPT · Qwen · Kimi · GLM"
 ---
-<section class="hero">
-  <span class="kicker">Empirical Research · 中文大语言模型</span>
-  <h1>{{ page.title | escape }}</h1>
-  <p class="subtitle">
-    大模型默认的中文表达究竟是脱离人类语言的“机器方言”，还是在人类语言空间某一侧的多维过度集中？我们通过跨字典无损压缩、人类盲测、双解析器去词句法与思考模式开关对照，对这一问题做了一组实证拆解。
-  </p>
-  <div class="byline">
-    <span>2026 年 11 月 24 日</span>
-    <span>基准语料：558 道知乎历史题 · 2,628 份 2020 年前人类回答</span>
-    <span>涉及模型：DeepSeek · Gemini · GPT · Qwen · Kimi · GLM</span>
-  </div>
-</section>
 
 <nav class="toc-links" aria-label="文章目录">
       <a href="#sec-compression">压缩测量</a>
@@ -35,15 +29,15 @@ hidden: true
     <div class="kpi-label">六款模型默认输出的跨家族压缩排序（50% 为人类基线）</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-num accent">94.6–97.6%</div>
+    <div class="kpi-num">94.6–97.6%</div>
     <div class="kpi-label">剥离全部词形、控制句长后的默认句法辨识度</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-num teal">33.3% vs 68.4%</div>
+    <div class="kpi-num">33.3% vs 68.4%</div>
     <div class="kpi-label">盲测被判 AI 比例：禁用套话接近人类，强口语模仿偏高</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-num accent">+25.8 pp</div>
+    <div class="kpi-num">+25.8 pp</div>
     <div class="kpi-label">相同提示下仅开启思考模式，去词句法向默认方向的回弹</div>
   </div>
 </section>
@@ -122,98 +116,100 @@ hidden: true
   </div>
 
   <div class="wide">
-    <div class="fig-card">
+    <div class="fig-card panel">
       <div class="fig-header">
         <div>
           <h3 class="fig-title">图 1 · 六款模型的同题压缩排序（左），以及字典打乱消融与模型间分散度比（右）</h3>
           <p class="fig-sub">左：558 道知乎题上按题作答与续写人类开头的排序概率 W；右：字典顺序打乱后的 W 与 180 题上的模型间距离比</p>
         </div>
       </div>
+      <div class="chart-scroll">
       <div class="fig-split">
         <svg viewBox="0 0 480 265" aria-label="六款模型同题压缩排序图">
-          <line x1="150" y1="26" x2="150" y2="232" stroke="#d4cec0" stroke-dasharray="4 3" />
+          <line x1="150" y1="26" x2="150" y2="232" stroke="var(--border-strong)" stroke-dasharray="4 3" />
           <text x="150" y="18" text-anchor="middle" class="svg-muted">50% 人类基线</text>
-          <line x1="252" y1="26" x2="252" y2="232" stroke="#efeae0" />
+          <line x1="252" y1="26" x2="252" y2="232" stroke="var(--surface-warm)" />
           <text x="252" y="18" text-anchor="middle" class="svg-muted">70%</text>
-          <line x1="354" y1="26" x2="354" y2="232" stroke="#c85a32" stroke-opacity="0.35" stroke-dasharray="3 3" />
-          <text x="354" y="18" text-anchor="middle" class="svg-muted" style="fill:#c85a32">90% 均值</text>
-          <line x1="405" y1="26" x2="405" y2="232" stroke="#efeae0" />
+          <line x1="354" y1="26" x2="354" y2="232" stroke="var(--comparison)" stroke-opacity="0.35" stroke-dasharray="3 3" />
+          <text x="354" y="18" text-anchor="middle" class="svg-muted" style="fill:var(--comparison)">90% 均值</text>
+          <line x1="405" y1="26" x2="405" y2="232" stroke="var(--surface-warm)" />
           <text x="405" y="18" text-anchor="middle" class="svg-muted">100%</text>
 
           <text x="140" y="52" text-anchor="end" class="svg-label">GPT 5.5</text>
-          <line x1="255.1" y1="48" x2="279.0" y2="48" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="255.1" cy="48" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="279.0" cy="48" r="5.5" fill="#1e3a5f" />
+          <line x1="255.1" y1="48" x2="279.0" y2="48" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="255.1" cy="48" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="279.0" cy="48" r="5.5" fill="var(--accent)" />
           <text x="288" y="52" class="svg-num">75.3%</text>
 
           <text x="140" y="84" text-anchor="end" class="svg-label">DeepSeek V4 Pro</text>
-          <line x1="309.6" y1="80" x2="346.9" y2="80" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="309.6" cy="80" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="346.9" cy="80" r="5.5" fill="#1e3a5f" />
+          <line x1="309.6" y1="80" x2="346.9" y2="80" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="309.6" cy="80" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="346.9" cy="80" r="5.5" fill="var(--accent)" />
           <text x="356" y="84" class="svg-num">88.6%</text>
 
           <text x="140" y="116" text-anchor="end" class="svg-label">GLM 5.2</text>
-          <line x1="317.8" y1="112" x2="362.2" y2="112" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="317.8" cy="112" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="362.2" cy="112" r="5.5" fill="#1e3a5f" />
+          <line x1="317.8" y1="112" x2="362.2" y2="112" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="317.8" cy="112" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="362.2" cy="112" r="5.5" fill="var(--accent)" />
           <text x="371" y="116" class="svg-num">91.6%</text>
 
           <text x="140" y="148" text-anchor="end" class="svg-label">Gemini 3.5 Flash Low</text>
-          <line x1="352.5" y1="144" x2="369.3" y2="144" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="352.5" cy="144" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="369.3" cy="144" r="5.5" fill="#1e3a5f" />
+          <line x1="352.5" y1="144" x2="369.3" y2="144" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="352.5" cy="144" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="369.3" cy="144" r="5.5" fill="var(--accent)" />
           <text x="378" y="148" class="svg-num">93.0%</text>
 
           <text x="140" y="180" text-anchor="end" class="svg-label">Kimi K2.6</text>
-          <line x1="322.4" y1="176" x2="373.4" y2="176" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="322.4" cy="176" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="373.4" cy="176" r="5.5" fill="#1e3a5f" />
+          <line x1="322.4" y1="176" x2="373.4" y2="176" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="322.4" cy="176" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="373.4" cy="176" r="5.5" fill="var(--accent)" />
           <text x="382" y="180" class="svg-num">93.8%</text>
 
           <text x="140" y="212" text-anchor="end" class="svg-label">Qwen 3.7 Plus</text>
-          <line x1="378.0" y1="208" x2="394.8" y2="208" stroke="#94a3b8" stroke-width="2" />
-          <circle cx="378.0" cy="208" r="5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
-          <circle cx="394.8" cy="208" r="5.5" fill="#1e3a5f" />
+          <line x1="378.0" y1="208" x2="394.8" y2="208" stroke="var(--border-strong)" stroke-width="2" />
+          <circle cx="378.0" cy="208" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="394.8" cy="208" r="5.5" fill="var(--accent)" />
           <text x="404" y="212" class="svg-num">98.0%</text>
 
-          <circle cx="158" cy="250" r="5" fill="#1e3a5f" />
+          <circle cx="158" cy="250" r="5" fill="var(--accent)" />
           <text x="168" y="254" class="svg-muted">按题作答（均值 90.0%）</text>
-          <circle cx="305" cy="250" r="4.5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
+          <circle cx="305" cy="250" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
           <text x="315" y="254" class="svg-muted">接着人类开头续写（83.8%）</text>
         </svg>
 
         <svg viewBox="0 0 360 265" aria-label="分散度比与字典打乱消融">
           <text x="8" y="18" class="svg-label" style="font-weight:600">字典打乱消融（558 题 W）</text>
           <text x="8" y="45" class="svg-muted">原字典顺序</text>
-          <rect x="108" y="34" width="180" height="14" rx="3" fill="#1e3a5f" />
+          <rect x="108" y="34" width="180" height="14" rx="3" fill="var(--accent)" />
           <text x="295" y="45" class="svg-num">90.0%</text>
 
           <text x="8" y="72" class="svg-muted">仅留相邻字对</text>
-          <rect x="108" y="61" width="180.4" height="14" rx="3" fill="#2a7b6f" />
+          <rect x="108" y="61" width="180.4" height="14" rx="3" fill="var(--series-teal)" />
           <text x="295" y="72" class="svg-num">90.2%</text>
 
           <text x="8" y="99" class="svg-muted">彻底打乱留单字</text>
-          <rect x="108" y="88" width="155" height="14" rx="3" fill="#4a78a8" />
+          <rect x="108" y="88" width="155" height="14" rx="3" fill="var(--series-light)" />
           <text x="270" y="99" class="svg-num">77.5%</text>
 
           <text x="8" y="126" class="svg-muted">换早期 ChatGPT</text>
-          <rect x="108" y="115" width="113.4" height="14" rx="3" fill="#cbd5e1" />
+          <rect x="108" y="115" width="113.4" height="14" rx="3" fill="var(--border)" />
           <text x="228" y="126" class="svg-num">56.7%</text>
 
-          <line x1="8" y1="148" x2="350" y2="148" stroke="#e6e2d8" />
+          <line x1="8" y1="148" x2="350" y2="148" stroke="var(--border)" />
 
           <text x="8" y="172" class="svg-label" style="font-weight:600">180 题模型间分散比（人类 = 1.00×）</text>
-          <line x1="288" y1="184" x2="288" y2="246" stroke="#d4cec0" stroke-dasharray="3 3" />
+          <line x1="288" y1="184" x2="288" y2="246" stroke="var(--border-strong)" stroke-dasharray="3 3" />
           <text x="288" y="258" text-anchor="middle" class="svg-muted">1.00× 人类水平</text>
 
           <text x="8" y="202" class="svg-muted">BGE 语义距离</text>
-          <rect x="108" y="191" width="103" height="15" rx="3" fill="#c85a32" />
+          <rect x="108" y="191" width="103" height="15" rx="3" fill="var(--comparison)" />
           <text x="218" y="203" class="svg-num">0.572×</text>
 
           <text x="8" y="232" class="svg-muted">纯人类字典距离</text>
-          <rect x="108" y="221" width="166.7" height="15" rx="3" fill="#2a7b6f" />
+          <rect x="108" y="221" width="166.7" height="15" rx="3" fill="var(--series-teal)" />
           <text x="281" y="233" class="svg-num">0.926×</text>
         </svg>
+      </div>
       </div>
       <div class="fig-caption">
         从概率对称性来看，同一道题下若有 10 份全由人类写的回答，每次从 9 份里专挑最偏某一侧的那 1 份去和剩下 1 份比，胜率天生就是 90%。因此 90% 的排序并不要求模型说出人类写不出来的语言，单靠单字频次与相邻字对向书面语一侧的重加权即可产生。
@@ -238,49 +234,50 @@ hidden: true
   </div>
 
   <div class="wide">
-    <div class="fig-card">
+    <div class="fig-card panel">
       <div class="fig-header">
         <div>
           <h3 class="fig-title">图 2 · 表面压缩排序（左）与盲测读者判为 AI 的比例（右）</h3>
           <p class="fig-sub">左：80 题固定基准下两款模型的 DEFLATE6 排序；右：5 位盲测读者在 90 条非重复判断中的结果</p>
         </div>
       </div>
+      <div class="chart-scroll">
       <div class="fig-split">
         <svg viewBox="0 0 460 250" aria-label="两款模型提示词压缩对比">
-          <line x1="46" y1="35" x2="440" y2="35" stroke="#efeae0" />
+          <line x1="46" y1="35" x2="440" y2="35" stroke="var(--surface-warm)" />
           <text x="40" y="39" text-anchor="end" class="svg-muted">100%</text>
-          <line x1="46" y1="120" x2="440" y2="120" stroke="#c85a32" stroke-opacity="0.45" stroke-dasharray="4 3" />
-          <text x="40" y="124" text-anchor="end" class="svg-muted" style="fill:#c85a32">50%</text>
-          <line x1="46" y1="205" x2="440" y2="205" stroke="#d4cec0" />
+          <line x1="46" y1="120" x2="440" y2="120" stroke="var(--comparison)" stroke-opacity="0.45" stroke-dasharray="4 3" />
+          <text x="40" y="124" text-anchor="end" class="svg-muted" style="fill:var(--comparison)">50%</text>
+          <line x1="46" y1="205" x2="440" y2="205" stroke="var(--border-strong)" />
           <text x="40" y="209" text-anchor="end" class="svg-muted">0%</text>
 
-          <rect x="74" y="40.3" width="28" height="164.7" rx="3" fill="#1e3a5f" />
+          <rect x="74" y="40.3" width="28" height="164.7" rx="3" fill="var(--accent)" />
           <text x="88" y="34" text-anchor="middle" class="svg-num">96.9</text>
-          <rect x="106" y="40.3" width="28" height="164.7" rx="3" fill="#c85a32" />
+          <rect x="106" y="40.3" width="28" height="164.7" rx="3" fill="var(--comparison)" />
           <text x="120" y="34" text-anchor="middle" class="svg-num">96.9</text>
           <text x="104" y="224" text-anchor="middle" class="svg-label">默认 (C0)</text>
 
-          <rect x="172" y="107.2" width="28" height="97.8" rx="3" fill="#1e3a5f" />
+          <rect x="172" y="107.2" width="28" height="97.8" rx="3" fill="var(--accent)" />
           <text x="186" y="101" text-anchor="middle" class="svg-num">57.5</text>
-          <rect x="204" y="100.6" width="28" height="104.4" rx="3" fill="#c85a32" />
+          <rect x="204" y="100.6" width="28" height="104.4" rx="3" fill="var(--comparison)" />
           <text x="218" y="94" text-anchor="middle" class="svg-num">61.4</text>
           <text x="202" y="224" text-anchor="middle" class="svg-label">禁套话 (C1)</text>
 
-          <rect x="270" y="94.3" width="28" height="110.7" rx="3" fill="#1e3a5f" />
+          <rect x="270" y="94.3" width="28" height="110.7" rx="3" fill="var(--accent)" />
           <text x="284" y="88" text-anchor="middle" class="svg-num">65.1</text>
-          <rect x="302" y="83.1" width="28" height="121.9" rx="3" fill="#c85a32" />
+          <rect x="302" y="83.1" width="28" height="121.9" rx="3" fill="var(--comparison)" />
           <text x="316" y="77" text-anchor="middle" class="svg-num">71.7</text>
           <text x="300" y="224" text-anchor="middle" class="svg-label">真人示范 (C2)</text>
 
-          <rect x="368" y="104.5" width="28" height="100.5" rx="3" fill="#1e3a5f" />
+          <rect x="368" y="104.5" width="28" height="100.5" rx="3" fill="var(--accent)" />
           <text x="382" y="98" text-anchor="middle" class="svg-num">59.1</text>
-          <rect x="400" y="101.6" width="28" height="103.4" rx="3" fill="#c85a32" />
+          <rect x="400" y="101.6" width="28" height="103.4" rx="3" fill="var(--comparison)" />
           <text x="414" y="95" text-anchor="middle" class="svg-num">60.8</text>
           <text x="398" y="224" text-anchor="middle" class="svg-label">示范+口语 (C3)</text>
 
-          <rect x="130" y="238" width="10" height="10" rx="2" fill="#1e3a5f" />
+          <rect x="130" y="238" width="10" height="10" rx="2" fill="var(--accent)" />
           <text x="145" y="247" class="svg-muted">DeepSeek V4.1 Flash</text>
-          <rect x="275" y="238" width="10" height="10" rx="2" fill="#c85a32" />
+          <rect x="275" y="238" width="10" height="10" rx="2" fill="var(--comparison)" />
           <text x="290" y="247" class="svg-muted">Gemini 3.5 Flash</text>
         </svg>
 
@@ -288,23 +285,24 @@ hidden: true
           <text x="8" y="22" class="svg-label" style="font-weight:600">盲测读者：被判为 AI 的比例</text>
 
           <text x="8" y="64" class="svg-label">人类原文</text>
-          <rect x="96" y="50" width="58.7" height="20" rx="4" fill="#2a7b6f" />
-          <text x="162" y="65" class="svg-num" style="fill:#2a7b6f">26.7% (8/30)</text>
+          <rect x="96" y="50" width="58.7" height="20" rx="4" fill="var(--series-teal)" />
+          <text x="162" y="65" class="svg-num" style="fill:var(--series-teal)">26.7% (8/30)</text>
 
           <text x="8" y="108" class="svg-label">禁套话 (C1)</text>
-          <rect x="96" y="94" width="73.3" height="20" rx="4" fill="#4a78a8" />
-          <text x="177" y="109" class="svg-num" style="fill:#1e3a5f">33.3% (7/21)</text>
+          <rect x="96" y="94" width="73.3" height="20" rx="4" fill="var(--series-light)" />
+          <text x="177" y="109" class="svg-num" style="fill:var(--accent)">33.3% (7/21)</text>
 
           <text x="8" y="152" class="svg-label">示范+口语 (C3)</text>
-          <rect x="96" y="138" width="150.5" height="20" rx="4" fill="#e39a7a" />
-          <text x="253" y="153" class="svg-num" style="fill:#c85a32">68.4% (13/19)</text>
+          <rect x="96" y="138" width="150.5" height="20" rx="4" fill="var(--comparison-light)" />
+          <text x="253" y="153" class="svg-num" style="fill:var(--comparison)">68.4% (13/19)</text>
 
           <text x="8" y="196" class="svg-label">默认回答 (C0)</text>
-          <rect x="96" y="182" width="176" height="20" rx="4" fill="#c85a32" />
-          <text x="279" y="197" class="svg-num" style="fill:#c85a32">80.0% (16/20)</text>
+          <rect x="96" y="182" width="176" height="20" rx="4" fill="var(--comparison)" />
+          <text x="279" y="197" class="svg-num" style="fill:var(--comparison)">80.0% (16/20)</text>
 
           <text x="8" y="236" class="svg-muted">注：两款模型汇总；盲测未包含 C2 单组</text>
         </svg>
+      </div>
       </div>
       <div class="fig-caption">
         这一分叉提示了一个局限：无损压缩只对字词频次和短搭配敏感，因此 C1 和 C3 在左图几乎持平；而读者的判断显然还依赖更高一层的句子结构。
@@ -329,7 +327,7 @@ hidden: true
   </div>
 
   <div class="wide">
-    <div class="fig-card">
+    <div class="fig-card panel">
       <div class="fig-header">
         <div>
           <h3 class="fig-title">图 3 · 去词句法排序与过冲现象（主窗口，横线为 95% 题目级置信区间）</h3>
@@ -341,7 +339,9 @@ hidden: true
         </div>
       </div>
 
+      <div class="chart-scroll">
       <svg id="syntax-svg" viewBox="0 0 860 280" aria-label="去词句法排序与过冲图"></svg>
+      </div>
 
       <div class="fig-caption">
         在统计口径上需要保持克制：尽管 DeepSeek 在 C1 上的均值比 C3 更靠近 50%，但主窗口下对同题绝对距离差（|W<sub>C1</sub> − 0.5| − |W<sub>C3</sub> − 0.5|）的正式检验并未达到显著（p 均大于 0.7）。不过在盲测与句法重合的 24 道题上，去词句法排序与读者判为 AI 的比例呈中等正相关（Stanza &rho; = 0.568，spaCy &rho; = 0.601）。
@@ -385,7 +385,7 @@ hidden: true
   </div>
 
   <div class="wide">
-    <div class="fig-card">
+    <div class="fig-card panel">
       <div class="fig-header">
         <div>
           <h3 class="fig-title">图 4 · 仅切换思考模式开关（C2 关闭 → C4 开启），压缩与去词句法同步回弹</h3>
@@ -393,61 +393,63 @@ hidden: true
         </div>
       </div>
 
+      <div class="chart-scroll">
       <svg viewBox="0 0 860 225" aria-label="思考模式回弹对比图">
         <text x="16" y="22" class="svg-label" style="font-weight:700">表面压缩排序（C2 → C4）</text>
-        <line x1="120" y1="36" x2="120" y2="188" stroke="#d4cec0" stroke-dasharray="4 3" />
+        <line x1="120" y1="36" x2="120" y2="188" stroke="var(--border-strong)" stroke-dasharray="4 3" />
         <text x="120" y="205" text-anchor="middle" class="svg-muted">50% 基线</text>
-        <line x1="255" y1="36" x2="255" y2="188" stroke="#efeae0" />
+        <line x1="255" y1="36" x2="255" y2="188" stroke="var(--surface-warm)" />
         <text x="255" y="205" text-anchor="middle" class="svg-muted">75%</text>
-        <line x1="390" y1="36" x2="390" y2="188" stroke="#efeae0" />
+        <line x1="390" y1="36" x2="390" y2="188" stroke="var(--surface-warm)" />
         <text x="390" y="205" text-anchor="middle" class="svg-muted">100%</text>
 
         <text x="110" y="82" text-anchor="end" class="svg-label">DEFLATE6</text>
-        <line x1="197.8" y1="78" x2="256" y2="78" stroke="#c85a32" stroke-width="3" />
-        <polygon points="262,78 253,73 253,83" fill="#c85a32" />
-        <circle cx="197.8" cy="78" r="5.5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2.2" />
-        <circle cx="262.0" cy="78" r="5.5" fill="#c85a32" />
+        <line x1="197.8" y1="78" x2="256" y2="78" stroke="var(--comparison)" stroke-width="3" />
+        <polygon points="262,78 253,73 253,83" fill="var(--comparison)" />
+        <circle cx="197.8" cy="78" r="5.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="262.0" cy="78" r="5.5" fill="var(--comparison)" />
         <text x="197.8" y="65" text-anchor="middle" class="svg-muted">64.4%</text>
-        <text x="272" y="82" class="svg-num" style="fill:#c85a32">76.3% (+13.4 pp)</text>
+        <text x="272" y="82" class="svg-num" style="fill:var(--comparison)">76.3% (+13.4 pp)</text>
 
         <text x="110" y="146" text-anchor="end" class="svg-label">Zstd3</text>
-        <line x1="231.8" y1="142" x2="270" y2="142" stroke="#c85a32" stroke-width="3" />
-        <polygon points="275.5,142 266.5,137 266.5,147" fill="#c85a32" />
-        <circle cx="231.8" cy="142" r="5.5" fill="#ffffff" stroke="#1e3a5f" stroke-width="2.2" />
-        <circle cx="275.5" cy="142" r="5.5" fill="#c85a32" />
+        <line x1="231.8" y1="142" x2="270" y2="142" stroke="var(--comparison)" stroke-width="3" />
+        <polygon points="275.5,142 266.5,137 266.5,147" fill="var(--comparison)" />
+        <circle cx="231.8" cy="142" r="5.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="275.5" cy="142" r="5.5" fill="var(--comparison)" />
         <text x="231.8" y="129" text-anchor="middle" class="svg-muted">70.7%</text>
-        <text x="286" y="146" class="svg-num" style="fill:#c85a32">78.8%</text>
+        <text x="286" y="146" class="svg-num" style="fill:var(--comparison)">78.8%</text>
 
-        <line x1="435" y1="16" x2="435" y2="210" stroke="#e6e2d8" />
+        <line x1="435" y1="16" x2="435" y2="210" stroke="var(--border)" />
 
         <text x="460" y="22" class="svg-label" style="font-weight:700">去词句法回弹幅度 ΔW（C4 − C2，95% CI）</text>
-        <line x1="570" y1="36" x2="570" y2="188" stroke="#d4cec0" stroke-dasharray="4 3" />
+        <line x1="570" y1="36" x2="570" y2="188" stroke="var(--border-strong)" stroke-dasharray="4 3" />
         <text x="570" y="205" text-anchor="middle" class="svg-muted">0 pp</text>
-        <line x1="700" y1="36" x2="700" y2="188" stroke="#efeae0" />
+        <line x1="700" y1="36" x2="700" y2="188" stroke="var(--surface-warm)" />
         <text x="700" y="205" text-anchor="middle" class="svg-muted">+20 pp</text>
-        <line x1="797.5" y1="36" x2="797.5" y2="188" stroke="#efeae0" />
+        <line x1="797.5" y1="36" x2="797.5" y2="188" stroke="var(--surface-warm)" />
         <text x="797.5" y="205" text-anchor="middle" class="svg-muted">+35 pp</text>
 
         <text x="560" y="66" text-anchor="end" class="svg-label">Stanza 全部 146 对</text>
-        <line x1="698.1" y1="62" x2="776.7" y2="62" stroke="#1e3a5f" stroke-width="2.5" />
-        <circle cx="737.7" cy="62" r="5.5" fill="#1e3a5f" />
+        <line x1="698.1" y1="62" x2="776.7" y2="62" stroke="var(--accent)" stroke-width="2.5" />
+        <circle cx="737.7" cy="62" r="5.5" fill="var(--accent)" />
         <text x="784" y="66" class="svg-num">+25.8 pp</text>
 
         <text x="560" y="100" text-anchor="end" class="svg-muted">Stanza 零重试 84 对</text>
-        <line x1="696.8" y1="96" x2="800.1" y2="96" stroke="#4a78a8" stroke-width="2" />
-        <circle cx="748.8" cy="96" r="4.5" fill="#4a78a8" />
+        <line x1="696.8" y1="96" x2="800.1" y2="96" stroke="var(--series-light)" stroke-width="2" />
+        <circle cx="748.8" cy="96" r="4.5" fill="var(--series-light)" />
         <text x="806" y="100" class="svg-muted">+27.5 pp</text>
 
         <text x="560" y="140" text-anchor="end" class="svg-label">spaCy 全部 146 对</text>
-        <line x1="679.2" y1="136" x2="760.5" y2="136" stroke="#c85a32" stroke-width="2.5" />
-        <circle cx="720.2" cy="136" r="5.5" fill="#c85a32" />
-        <text x="768" y="140" class="svg-num" style="fill:#c85a32">+23.1 pp</text>
+        <line x1="679.2" y1="136" x2="760.5" y2="136" stroke="var(--comparison)" stroke-width="2.5" />
+        <circle cx="720.2" cy="136" r="5.5" fill="var(--comparison)" />
+        <text x="768" y="140" class="svg-num" style="fill:var(--comparison)">+23.1 pp</text>
 
         <text x="560" y="174" text-anchor="end" class="svg-muted">spaCy 零重试 84 对</text>
-        <line x1="670.1" y1="170" x2="778.0" y2="170" stroke="#e39a7a" stroke-width="2" />
-        <circle cx="724.7" cy="170" r="4.5" fill="#e39a7a" />
+        <line x1="670.1" y1="170" x2="778.0" y2="170" stroke="var(--comparison-light)" stroke-width="2" />
+        <circle cx="724.7" cy="170" r="4.5" fill="var(--comparison-light)" />
         <text x="785" y="174" class="svg-muted">+23.8 pp</text>
       </svg>
+      </div>
 
       <div class="fig-caption">
         无论高难度题还是低难度题，开启思考模式均同步拉高压缩排序与去词句法排序，同时压低显性连词比例，且零重试子集复现了同等幅度。

@@ -1,10 +1,7 @@
 ---
 layout: site
 ---
-<article class="reading">
-  <header>
-    <p class="metadata"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time></p>
-    <h1>{{ page.title | escape }}</h1>
-  </header>
+<article class="frame">
+  {% include article-heading.html %}
   <div class="reading-body">{{ content }}</div>
 </article>

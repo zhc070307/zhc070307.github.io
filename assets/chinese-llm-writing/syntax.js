@@ -1,10 +1,3 @@
-const bar = document.getElementById('progress');
-window.addEventListener('scroll', () => {
-  const h = document.documentElement;
-  const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
-  bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
-}, { passive: true });
-
 const english = document.documentElement.lang === 'en';
 const conditions = english
   ? ['Default (C0)', 'Ban clichés (C1)', 'Example (C2)', 'Spoken (C3)']
@@ -48,20 +41,20 @@ function renderSyntax(parserKey) {
   const rows = [64, 118, 172, 226];
 
   let html = `
-    <rect x="${sx(0)}" y="32" width="${sx(50) - sx(0)}" height="218" fill="#f3f0e8" fill-opacity="0.55" rx="4" />
+    <rect x="${sx(0)}" y="32" width="${sx(50) - sx(0)}" height="218" fill="var(--surface-warm)" fill-opacity="0.55" rx="4" />
     <text x="${sx(25)}" y="48" text-anchor="middle" class="svg-muted">${english ? '← Overshoot below the human baseline' : '← 反向过冲区（低于人类基线）'}</text>
     <text x="${sx(75)}" y="48" text-anchor="middle" class="svg-muted">${english ? 'Toward default AI syntax →' : '偏向默认 AI 句法区 →'}</text>
     ${[0, 25, 50, 75, 100].map(t => `
       <line x1="${sx(t)}" y1="32" x2="${sx(t)}" y2="250"
-            stroke="${t === 50 ? '#c85a32' : '#e6e2d8'}"
+            stroke="${t === 50 ? 'var(--comparison)' : 'var(--border)'}"
             stroke-width="${t === 50 ? 1.5 : 1}"
             stroke-dasharray="${t === 50 ? '4 3' : ''}" />
       <text x="${sx(t)}" y="268" text-anchor="middle" class="svg-muted"
-            style="${t === 50 ? 'fill:#c85a32;font-weight:600' : ''}">${t === 50 ? (english ? '50% human baseline' : '50% 人类基线') : t + '%'}</text>
+            style="${t === 50 ? 'fill:var(--comparison);font-weight:600' : ''}">${t === 50 ? (english ? '50% human baseline' : '50% 人类基线') : t + '%'}</text>
     `).join('')}
-    <circle cx="160" cy="16" r="5" fill="#1e3a5f" />
+    <circle cx="160" cy="16" r="5" fill="var(--accent)" />
     <text x="170" y="20" class="svg-label">DeepSeek V4.1 Flash</text>
-    <circle cx="315" cy="16" r="5" fill="#c85a32" />
+    <circle cx="315" cy="16" r="5" fill="var(--comparison)" />
     <text x="325" y="20" class="svg-label">Gemini 3.5 Flash</text>
   `;
 
@@ -70,12 +63,12 @@ function renderSyntax(parserKey) {
     const g = d.gem[idx];
     html += `
       <text x="138" y="${y + 4}" text-anchor="end" class="svg-label" style="font-weight:600">${conditions[idx]}</text>
-      <line x1="${sx(item.lo)}" y1="${y - 9}" x2="${sx(item.hi)}" y2="${y - 9}" stroke="#1e3a5f" stroke-width="2.5" stroke-linecap="round" />
-      <circle cx="${sx(item.val)}" cy="${y - 9}" r="5.5" fill="#1e3a5f" />
-      <text x="${sx(item.hi) + 8}" y="${y - 5}" class="svg-num" style="fill:#1e3a5f">${item.val.toFixed(1)}%</text>
-      <line x1="${sx(g.lo)}" y1="${y + 9}" x2="${sx(g.hi)}" y2="${y + 9}" stroke="#c85a32" stroke-width="2.5" stroke-linecap="round" />
-      <circle cx="${sx(g.val)}" cy="${y + 9}" r="5.5" fill="#c85a32" />
-      <text x="${sx(g.hi) + 8}" y="${y + 13}" class="svg-num" style="fill:#c85a32">${g.val.toFixed(1)}%</text>
+      <line x1="${sx(item.lo)}" y1="${y - 9}" x2="${sx(item.hi)}" y2="${y - 9}" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
+      <circle cx="${sx(item.val)}" cy="${y - 9}" r="5.5" fill="var(--accent)" />
+      <text x="${sx(item.hi) + 8}" y="${y - 5}" class="svg-num" style="fill:var(--accent)">${item.val.toFixed(1)}%</text>
+      <line x1="${sx(g.lo)}" y1="${y + 9}" x2="${sx(g.hi)}" y2="${y + 9}" stroke="var(--comparison)" stroke-width="2.5" stroke-linecap="round" />
+      <circle cx="${sx(g.val)}" cy="${y + 9}" r="5.5" fill="var(--comparison)" />
+      <text x="${sx(g.hi) + 8}" y="${y + 13}" class="svg-num" style="fill:var(--comparison)">${g.val.toFixed(1)}%</text>
     `;
   });
   svg.innerHTML = html;

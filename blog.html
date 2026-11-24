@@ -3,8 +3,8 @@ layout: site
 title: Blog
 ---
 <div class="frame">
-  <header class="journal-heading">
-    <h1>Blog<span>.</span></h1>
+  <header class="page-heading journal-heading">
+    <h1>Blog</h1>
     <p>Essays, notes, and learning records.</p>
   </header>
   {% assign entries = site.posts | where_exp: "post", "post.hidden != true" %}
@@ -21,7 +21,7 @@ title: Blog
         </div>
       </div>
       {% if post.preview_chart %}
-      <figure class="preview-chart">
+      <figure class="preview-chart panel">
         <figcaption>Compression ranking <i>W</i></figcaption>
         {% for row in post.preview_chart %}
         <div class="chart-series">

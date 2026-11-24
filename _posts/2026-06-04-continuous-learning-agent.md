@@ -3,6 +3,7 @@ layout: post
 title: "从外部记忆到快慢学习：我如何理解持续学习 Agent 的下一步"
 hidden: true
 lang: zh-CN
+topic: 智能体记忆
 other_lang: en
 translation: /2026/06/04/continuous-learning-agent-en.html
 translation_label: English version

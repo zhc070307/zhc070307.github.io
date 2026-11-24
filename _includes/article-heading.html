@@ -1,0 +1,11 @@
+<header class="page-heading article-heading">
+  <p class="metadata">
+    <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
+    {% if page.subject or page.topic %}<span>{{ page.subject | default: page.topic | escape }}</span>{% endif %}
+  </p>
+  <h1>{{ page.title | escape }}</h1>
+  {% if page.deck %}<p class="deck">{{ page.deck | escape }}</p>{% endif %}
+  {% if page.study_notes %}
+  <ul class="study-notes">{% for note in page.study_notes %}<li>{{ note | escape }}</li>{% endfor %}</ul>
+  {% endif %}
+</header>
