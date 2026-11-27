@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.title | escape }} | Zhang Hechen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@500;600&display=swap">
   {% assign asset_version = site.time | date: "%s" %}
   <link rel="stylesheet" href="{{ '/assets/journal.css' | relative_url }}?v={{ asset_version }}">
   {% if page.translation %}<link rel="alternate" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">{% endif %}
@@ -12,10 +15,10 @@
     <script defer src="{{ '/assets/chinese-llm-writing/syntax.js' | relative_url }}?v={{ asset_version }}"></script>
   {% endif %}
 </head>
-<body>
+<body{% if page.url == '/' or page.hero_backdrop %} class="has-backdrop"{% endif %}>
   <header class="masthead">
     <nav class="mast-inner frame" aria-label="{% if page.lang == 'zh-CN' %}主导航{% else %}Main navigation{% endif %}">
-      <a class="signature" href="{{ '/' | relative_url }}"><b aria-hidden="true">HC</b> Zhang Hechen</a>
+      <a class="signature" href="{{ '/' | relative_url }}">Zhang Hechen</a>
       <div class="mast-links">
         <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a>
         <a href="{{ '/blog.html' | relative_url }}"{% unless page.url == '/' %} class="selected"{% endunless %}{% if page.url == '/blog.html' %} aria-current="page"{% endif %}>Blog</a>
@@ -31,6 +34,7 @@
       <a lang="{{ page.other_lang }}" hreflang="{{ page.other_lang }}" href="{{ page.translation | relative_url }}">{{ page.translation_label }}</a>
     {% else %}
       <a href="https://github.com/zhc070307">GitHub ↗</a>
+      <a href="https://x.com/hcz1535901?s=21">X ↗</a>
     {% endif %}
   </footer>
 </body>

@@ -1,29 +1,69 @@
 ---
 layout: site
-title: 张赫宸
+title: Zhang Hechen
+hero_backdrop: true
 ---
-<div class="frame">
-  <section class="page-heading intro">
-    <div>
-      <p class="metadata">HKUST · Hong Kong</p>
-      <h1>Zhang Hechen<small lang="zh-CN">张赫宸</small></h1>
-      <p class="intro-text">Student at HKUST exploring large language model agents, memory, continual learning, and practical AI engineering.</p>
-      <a class="text-link" href="{{ '/blog.html' | relative_url }}">Read the blog ↗</a>
-    </div>
+<section class="home-backdrop">
+  <div class="backdrop-media" aria-hidden="true">
     <picture>
-      <source srcset="{{ '/assets/hero-small.webp' | relative_url }} 960w, {{ '/assets/hero.webp' | relative_url }} 1690w" sizes="(max-width: 700px) 94vw, 50vw">
-      <img src="{{ '/assets/hero.webp' | relative_url }}" width="1690" height="870" alt="A stream running over rocks through a green forest" fetchpriority="high">
+      <source srcset="{{ '/assets/hero-small.webp' | relative_url }} 960w, {{ '/assets/hero.webp' | relative_url }} 1690w" sizes="100vw">
+      <img src="{{ '/assets/hero.webp' | relative_url }}" width="1690" height="870" alt="" fetchpriority="high">
     </picture>
-  </section>
+  </div>
+  <div class="frame backdrop-content">
+    <p class="metadata">HKUST · Hong Kong</p>
+    <h1>Zhang Hechen<small lang="zh-CN">张赫宸</small></h1>
+    <p class="intro-text">Empirical AI research on model representations, reasoning, and LLM agents.</p>
+    <div class="edition-links intro-links">
+      <a class="primary-link" href="{{ '/blog.html' | relative_url }}">Read the blog ↗</a>
+      <a href="https://github.com/zhc070307">GitHub ↗</a>
+      <a href="https://x.com/hcz1535901?s=21">X ↗</a>
+    </div>
+  </div>
+</section>
+
+<div class="frame">
   <div class="profile-grid">
     <section id="about">
       <h2>About</h2>
-      <p>I’ve been a student at the Hong Kong University of Science and Technology since 2025. I did not enter university as a CS student, but I found my interest in AI and enjoy exploring it through learning, reading, and small experiments.</p>
-      <div class="edition-links"><a href="https://github.com/zhc070307">GitHub ↗</a><a href="https://x.com/hcz1535901?s=21">X ↗</a></div>
+      <p>Student at the Hong Kong University of Science and Technology. I run controlled empirical studies and mechanistic probes on language and multimodal models, and publish notes and findings here.</p>
     </section>
     <section id="interests">
-      <h2>Interests</h2>
-      <ul><li>Agent memory</li><li>Continual learning</li><li>Practical AI engineering</li></ul>
+      <h2>Research Interests</h2>
+      <ul>
+        <li>Model representations &amp; mechanistic probing</li>
+        <li>Multimodal perception &amp; physical reasoning</li>
+        <li>Empirical analysis of LLM behavior &amp; style</li>
+        <li>Agent memory &amp; continual learning</li>
+      </ul>
     </section>
   </div>
+
+  {% assign recent = site.posts | where_exp: "post", "post.hidden != true" %}
+  {% if recent.size > 0 %}
+  <section class="recent-writing" aria-labelledby="recent-writing-heading">
+    <div class="section-bar">
+      <h2 id="recent-writing-heading">Selected Writing</h2>
+      <a class="all-link" href="{{ '/blog.html' | relative_url }}">All posts ↗</a>
+    </div>
+    <ol class="writing-index">
+      {% for post in recent limit: 3 %}
+      <li class="writing-row">
+        <div class="writing-meta">
+          <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %d, %Y' }}</time>
+          {% if post.topic %}<span>{{ post.topic }}</span>{% endif %}
+        </div>
+        <div class="writing-body">
+          <h3><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h3>
+          {% if post.description %}<p>{{ post.description }}</p>{% endif %}
+          <div class="edition-links">
+            <a href="{{ post.url | relative_url }}" lang="{{ post.lang | default: 'en' }}">{% if post.translation %}English{% else %}Read post{% endif %} ↗</a>
+            {% if post.translation %}<a lang="{{ post.other_lang }}" hreflang="{{ post.other_lang }}" href="{{ post.translation | relative_url }}">{{ post.translation_label }} ↗</a>{% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
 </div>
