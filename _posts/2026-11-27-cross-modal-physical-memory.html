@@ -1,0 +1,594 @@
+---
+layout: article
+title: "跨模态线性注入能唤醒多模态大模型的“物理暗记忆”吗？"
+date: 2026-11-27 18:00:00 +0800
+hidden: true
+lang: zh-CN
+topic: 多模态模型
+subject: "Empirical Research · 多模态物理直觉"
+other_lang: en
+translation: /2026/11/27/cross-modal-physical-memory-en.html
+translation_label: English version
+deck: >-
+  在纯文本大模型之间，闭式正交旋转能唤醒 18% 的“暗记忆”。把同一思路搬到 Falling Tower 静态积木塔稳定性任务，经过三轮跨代与跨家族实验后，我们看到了清晰的边界：视觉前端并不缺线索，跨模态存在显著各向异性拉伸，而无监督注入、改写问法与原生思考模式都未能打通这道读出断层。
+study_notes:
+  - "任务与数据：Falling Tower（4,864 座模拟塔 · 1,200 校准 / 500 验证 / 600 锁定保留 · 20 张 3D 打印真图）"
+  - "涉及模型：DINOv2-L · Qwen2.5-VL-7B · Qwen3.5-4B · Gemma-4-E4B-it"
+---
+
+<nav class="toc-links" aria-label="文章目录">
+  <a href="#sec-round1">首轮发现</a>
+  <a href="#sec-holdout">锁定保留集</a>
+  <a href="#sec-2026">2026 新模型</a>
+  <a href="#sec-thinking">原生思考模式</a>
+  <a href="#sec-methods">方法学细节与真图</a>
+  <a href="#sec-literature">文献对照与小结</a>
+</nav>
+
+<section class="kpi-strip" aria-label="核心实验指标">
+  <div class="kpi-card">
+    <div class="kpi-num">84.4% vs 52.6%</div>
+    <div class="kpi-label"><code>Qwen2.5-VL</code> L16 线性探针 vs 单步零样本直答（同形状 AUROC 0.845 vs 0.552）</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num">65.3% vs 26.3%</div>
+    <div class="kpi-label"><code>L22</code> 锁定保留集接管斜率：Ridge 各向异性映射 vs 刚体正交旋转（Δ<em>r</em> = +0.238）</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num warn">−4.5 pp</div>
+    <div class="kpi-label"><code>L22</code> 同图正交注入对 600 座保留塔准确率净变化（52.0% → 47.5%，与真标签 <em>r</em> = −0.047）</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num warn">89%–96%</div>
+    <div class="kpi-label">开启原生思考模式后，两款 2026 模型在闭合样本中判为“不会倒”的比例</div>
+  </div>
+</section>
+
+<article>
+  <div class="prose">
+    <p>
+      2026 年 11 月，Stanford Hazy Research 发布了 <em>Plato's Key</em>：在纯文本大模型之间，不需要微调，只需用一次闭式正交旋转（Orthogonal Procrustes）加全局缩放，就能让接收模型直接用上供体模型的内部隐藏状态，并恢复 18% 原本答错的事实召回（暗记忆）。
+    </p>
+    <p>
+      这引出一个很直接的问题：<strong>同样的思路能搬到多模态物理判断上吗？</strong>
+    </p>
+    <p>
+      多模态大模型在物理题上经常答得接近随机。一个常见猜测是，它的视觉前端在图文对齐时丢掉了精细几何信息——如果把一个没受过语言监督的纯视觉模型（如 DINOv2）的表征线性“翻译”进多模态大模型，能不能充当一把更准的“钥匙”，把模型里沉睡的物理判断唤醒？
+    </p>
+    <p>
+      围绕这个问题，我们在静态积木塔稳定性任务 <strong>Falling Tower</strong>（<code>arXiv:2412.08619</code>）上连续做了三轮实验：从 <code>DINOv2-L → Qwen2.5-VL-7B</code> 的严格锁定确认，到 2026 年两款新一代原生多模态与思考模型（<code>Qwen/Qwen3.5-4B</code>、<code>google/gemma-4-E4B-it</code>）的跨家族检验。结果并不符合最初的乐观预期，但把表征几何、读出断层和思考模式的边界摸得很清楚。
+    </p>
+
+    <h2 id="sec-round1">一、第一轮发现：问题不在视觉前端，而在读出</h2>
+    <p>
+      实验的设定尽量克制。我们从 Falling Tower 的 4,864 座模拟积木塔（2–4 块积木，仅输入初始 RGB 帧）中按塔高 1:1 平衡抽样，划分出三个场景 ID 与图像哈希完全互斥的数据集：<strong>校准集（1,200 座）</strong>只用来拟合线性映射和探针，<strong>验证集（500 座）</strong>用于探索与选层，<strong>保留集（600 座）</strong>严格锁定留作一次性确认，另配 20 张官方 3D 打印真实积木照片检验跨分布迁移。
+    </p>
+    <p>
+      首轮实验先把匹配图像的 <code>DINOv2-L</code> 末层特征经正交映射注入 <code>Qwen2.5-VL-7B</code> 第 16 层（注入强度 α = 0.5）。在 500 座验证塔上，结果几乎没有波动：原生准确率 52.6%，注入后仍是 52.6%（95% 置信区间 [-1.0, +1.0] 个百分点），与打乱图像配对（52.4%）和随机正交矩阵（52.8%）没有区别。
+    </p>
+    <p>
+      但如果冻结全部模型权重，只在校准集上给隐藏状态拟合一个最简单的线性探针（逻辑回归），画面立刻变了：
+    </p>
+    <ul>
+      <li><code>DINOv2-L</code> 末层 patch 均值探针：验证准确率 <strong>83.8%</strong>，AUROC（衡量失稳塔得分高于稳定塔的概率，0.5 为随机）达 <strong>0.920</strong>；</li>
+      <li><code>Qwen2.5-VL</code> 第 16 层末位隐藏状态探针：验证准确率 <strong>84.4%</strong>，AUROC 达 <strong>0.916</strong>，在 Qwen 自己答错的 237 题上同样答对 <strong>84.4%</strong>。</li>
+    </ul>
+    <p>
+      为了排除“只背积木形状顺序就能蒙对 78.8%”的数据捷径，我们专门在<strong>积木形状序列完全一致</strong>的塔内部比较稳定与失稳样本（同形状组内 AUROC）：Qwen 探针仍有 <strong>0.845</strong>，与 DINOv2（<strong>0.843</strong>）几乎持平，而 Qwen 原生输出只有 <strong>0.552</strong>。
+    </p>
+
+    <div class="callout">
+      <div class="callout-title">ROUND 1 CONCLUSION · 证伪初始假设</div>
+      <p>
+        <strong>Qwen 零样本答得像瞎猜，不是因为视觉前端丢失了几何线索。</strong>至少在这个任务上，它自身中间层已经保留了与纯视觉模型相当的可分信号，断掉的是内部表征到零样本回答之间的一截。
+      </p>
+    </div>
+
+    <h2 id="sec-holdout">二、锁定保留集之后：信号确实传进去了，但纠错失败</h2>
+    <p>
+      首轮没有提分，并不能直接断言跨模态注入失效。复核 <em>Plato's Key</em> 原文后，我们发现了两处关键的协议差异：第一，原文用中心化特征的 Frobenius 范数比 <em>s</em><sub>norm</sub> = ‖<em>Y<sub>c</sub></em>‖<sub><em>F</em></sub> / ‖<em>X<sub>c</sub></em>‖<sub><em>F</em></sub> 保持接收层原有的向量尺度，而首轮的最小二乘缩放会压扁深层信号；第二，我们还没有定位末位 prompt token 究竟在哪一层才真正握有决策权。
+    </p>
+    <p>
+      于是阶段 1 在验证集上补做了 10 层扫描、同模型状态互换（<code>self_swap</code>）和灰图前缀消融（接收端只看一张均匀灰图，把原图隐藏状态写进指定层），得到下面这张很能说明问题的层位曲线：
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 1 · 末位 token 因果杠杆层位曲线（左）与 28 层探针 vs Logit Lens 排序力（右）</h3>
+          <p class="fig-sub">左：500 座验证塔 10 个层位的供体分数转移曲线；右：600 座保留塔上 28 层线性探针与输出头直读（Logit Lens）的稳定性 AUROC</p>
+        </div>
+      </div>
+      <img src="{{ '/assets/cross-modal-physical-memory/layer_profiles.png' | relative_url }}" width="1875" height="702" alt="左：验证集 10 个层位的供体分数转移曲线；右：600 座保留塔上 28 层线性探针与 Logit Lens 的稳定性排序力（AUROC）。">
+      <div class="fig-caption">
+        左图与右图对照：第 1–28 层线性探针 AUROC 始终稳在 0.90 左右，但 Logit Lens 全程贴近 0.50；末位 token 的因果杠杆直到第 18–22 层才骤然抬升，在第 22 层达到峰值。
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>左图与右图并在一起看，机制非常直观：</p>
+    <ul>
+      <li><strong>右图</strong>：从第 1 层到第 28 层，稳定性的线性探针 AUROC 始终稳在 0.90 左右，信号从未消失；但直接经输出头读出（Logit Lens）却全程贴近 0.50。</li>
+      <li><strong>左图</strong>：第 16 层以前，替换末位 token 几乎撬不动输出（灰图前缀上同模型替换相关仅 0.223，分数标准差 &lt; 0.010）；直到 <strong>第 18–22 层</strong>，末位 token 的因果杠杆才突然抬升，至第 22 层同模型灰图替换相关跃至 <strong>0.995</strong>，跨模型学习映射也在第 22 层达到峰值。</li>
+    </ul>
+    <p>
+      我们在验证集上锁定第 22 层（α = 1.0），一次性开启从未触碰的 600 座保留塔。结果分成看似矛盾、实则自洽的两半。
+    </p>
+    <p>
+      <strong>第一半：跨模型传递确实成立，而且跨模态不止是“旋转”。</strong>学习正交映射相对同供体随机对照高出 Δ<em>r</em> = +0.238（95% CI [+0.144, +0.333]，供受塔高联合分层置换 10,000 次，双侧 <em>p</em> = 1/10,001）。更值得注意的一点是：<strong>在纯文本大模型之间，刚体正交旋转通常就够用；但从纯视觉到多模态大模型，允许各向异性缩放的 Ridge 映射把接管斜率从 26.3% 提升到 65.3%。</strong>跨模态潜空间之间存在显著的尺度拉伸，并非简单的坐标系旋转。
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 2 · 600 座锁定保留塔上的 <code>L22</code> 跨模态传递（左）与注入信号的实际相关性拆解（右）</h3>
+          <p class="fig-sub">左：四组映射与供体原生分数的相关系数 r（横线为 95% CI）及接管斜率；右：注入 L22 的信号传过去的是供体原生偏置，而非真实倒塌标签</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <div class="fig-split">
+          <svg viewBox="0 0 470 218" aria-label="L22 锁定保留集相关系数与接管斜率对比">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">与供体原生分数相关 r（95% CI）· 接管斜率</text>
+
+            <line x1="154" y1="32" x2="154" y2="188" stroke="var(--border-strong)" />
+            <line x1="259" y1="32" x2="259" y2="188" stroke="var(--border)" stroke-dasharray="3 3" />
+            <line x1="364" y1="32" x2="364" y2="188" stroke="var(--border)" />
+            <text x="154" y="205" text-anchor="middle" class="svg-muted">0.0</text>
+            <text x="259" y="205" text-anchor="middle" class="svg-muted">0.5</text>
+            <text x="364" y="205" text-anchor="middle" class="svg-muted">1.0</text>
+
+            <text x="146" y="57" text-anchor="end" class="svg-muted">同模型互换（上限）</text>
+            <rect x="154" y="45" width="208.5" height="16" rx="3" fill="var(--muted)" fill-opacity="0.25" />
+            <circle cx="362.5" cy="53" r="4.5" fill="var(--muted)" />
+            <text x="372" y="57" class="svg-num">0.993 · 100%</text>
+
+            <text x="146" y="95" text-anchor="end" class="svg-label" style="font-weight:600">Ridge 映射 (λ=1)</text>
+            <rect x="154" y="83" width="142.6" height="16" rx="3" fill="var(--series-teal)" fill-opacity="0.22" />
+            <line x1="282.9" y1="91" x2="308.6" y2="91" stroke="var(--series-teal)" stroke-width="2.5" />
+            <circle cx="296.6" cy="91" r="5" fill="var(--series-teal)" />
+            <text x="316" y="95" class="svg-num" style="fill:var(--series-teal)">0.679 · 65.3%</text>
+
+            <text x="146" y="133" text-anchor="end" class="svg-label" style="font-weight:600">学习正交（主检验）</text>
+            <rect x="154" y="121" width="96.4" height="16" rx="3" fill="var(--accent)" fill-opacity="0.22" />
+            <line x1="236.3" y1="129" x2="263.6" y2="129" stroke="var(--accent)" stroke-width="2.5" />
+            <circle cx="250.4" cy="129" r="5" fill="var(--accent)" />
+            <text x="272" y="133" class="svg-num" style="fill:var(--accent)">0.459 · 26.3%</text>
+
+            <text x="146" y="171" text-anchor="end" class="svg-muted">随机正交对照</text>
+            <rect x="154" y="159" width="46.4" height="16" rx="3" fill="var(--border)" />
+            <line x1="184.5" y1="167" x2="216.6" y2="167" stroke="var(--muted)" stroke-width="2" />
+            <circle cx="200.4" cy="167" r="4.5" fill="var(--muted)" />
+            <text x="225" y="171" class="svg-muted">0.221 · 4.2%</text>
+          </svg>
+
+          <svg viewBox="0 0 416 218" aria-label="L22 注入信号的相关性拆解与准确率变化">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">L22 注入信号究竟传过去了什么？（r）</text>
+
+            <line x1="184" y1="32" x2="184" y2="136" stroke="var(--border-strong)" stroke-dasharray="3 3" />
+            <text x="184" y="150" text-anchor="middle" class="svg-muted">0</text>
+            <line x1="280" y1="32" x2="280" y2="136" stroke="var(--border)" />
+            <text x="280" y="150" text-anchor="middle" class="svg-muted">+0.4</text>
+
+            <text x="132" y="56" text-anchor="end" class="svg-label">供体 P0 原生分数</text>
+            <rect x="184" y="45" width="110.2" height="15" rx="3" fill="var(--accent)" />
+            <text x="301" y="56" class="svg-num" style="fill:var(--accent)">+0.459</text>
+
+            <text x="132" y="90" text-anchor="end" class="svg-label">供体塔高</text>
+            <rect x="184" y="79" width="102.2" height="15" rx="3" fill="var(--series-light)" />
+            <text x="293" y="90" class="svg-num">+0.426</text>
+
+            <text x="132" y="124" text-anchor="end" class="svg-label" style="font-weight:600">真实倒塌标签</text>
+            <rect x="172.7" y="113" width="11.3" height="15" rx="2" fill="var(--comparison)" />
+            <line x1="153.3" y1="120.5" x2="191.7" y2="120.5" stroke="var(--comparison)" stroke-width="2" />
+            <text x="199" y="124" class="svg-num" style="fill:var(--comparison)">−0.047（CI 跨 0）</text>
+
+            <rect x="8" y="164" width="400" height="46" rx="4" fill="var(--surface)" stroke="var(--border)" />
+            <text x="18" y="184" class="svg-muted">同图注入准确率：52.0% → 47.5%（−4.5 pp，95% CI [−8.3, −0.7]）</text>
+            <text x="18" y="201" class="svg-muted">203 座目标错题救回：同图 13/203 (6.4%) &lt; 错图 21/203 (10.3%)</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th><code>L22</code> 完全替换（600 座保留塔，减去均值对照）</th>
+              <th class="num">与供体原生分数相关 <em>r</em>（95% CI）</th>
+              <th class="num">相对同模型互换斜率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>同模型状态互换（上限参照）</td>
+              <td class="num">0.993（0.991–0.994）</td>
+              <td class="num">100.0%</td>
+            </tr>
+            <tr class="highlight">
+              <td><strong>学习正交映射，范数匹配（主检验）</strong></td>
+              <td class="num"><strong>0.459（0.392–0.522）</strong></td>
+              <td class="num"><strong>26.3%</strong></td>
+            </tr>
+            <tr>
+              <td>同供体随机正交映射，范数匹配</td>
+              <td class="num">0.221（0.145–0.298）</td>
+              <td class="num">4.2%</td>
+            </tr>
+            <tr>
+              <td>CV 重标定 Ridge 映射（λ = 1）</td>
+              <td class="num">0.679（0.614–0.736）</td>
+              <td class="num"><strong>65.3%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="fig-caption">
+        学习正交映射相对同供体随机对照高出 Δ<em>r</em> = +0.238（供受塔高联合分层置换 10,000 次，双侧 <em>p</em> = 1/10,001），说明跨模态确实能传递功能信号，但传递目标受限于接收端原有的决策子空间。
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      <strong>第二半：物理纠错依然失败，准确率反而下降 4.5 个百分点。</strong>在同图注入的次检验中，第 22 层学习正交映射把全体准确率从 52.0%（312/600）拉低到 47.5%（285/600，95% CI [-8.3, -0.7] 个百分点）；在预定的目标错题池（203 座失稳塔）上，同图注入只救回 13/203（6.4%），甚至不如注入无关错图的 21/203（10.3%）。
+    </p>
+    <p>
+      原因拆开数据就清楚了：传入第 22 层的信号与供体塔高高度相关（<em>r</em> = 0.426），忠实传递了供体在原问法 <code>P0</code> 下的原生分数，但与<strong>真实倒塌标签的相关仅为 <em>r</em> = −0.047</strong>（95% CI [-0.128, +0.032]）。无监督配对映射学的是把 DINOv2 映射到“Qwen 在 <code>P0</code> 下的原有决策子空间”；当这个子空间本身没有对齐物理稳定性时，翻译得越准确，传过去的就越是原模型自己的偏置。
+    </p>
+
+    <h2 id="sec-2026">三、换到 2026 年的新一代原生多模态模型，问题消失了吗？</h2>
+    <p>
+      阶段 1 留下一个绕不开的反问：<code>Qwen2.5-VL-7B</code> 是 2025 年初的模型，外挂独立视觉编码器，也不具备原生推理能力。换到 2026 年的原生多模态模型，再打开原生思考模式（Thinking Mode），这道读出断层是不是早就修好了？
+    </p>
+    <p>
+      我们选了两款 2026 年轻量原生多模态模型——阿里的 <strong><code>Qwen/Qwen3.5-4B</code></strong> 和 Google 的 <strong><code>google/gemma-4-E4B-it</code></strong>（4.5B 有效激活参数 / 8B 总参数）——在完全相同的 <code>cal</code>（1,200）/<code>val</code>（500）与 20 张真图上复测（不动保留集）。通过将 Gemma 4 的逐层词表嵌入表常驻主机内存并卸载闲置音频塔，两款模型都在单张免费 Tesla T4 上以原生 <code>float16</code> 跑完（全表核验零 <code>NaN</code>/溢出）。
+    </p>
+
+    <h3>单步直答：问法一换就飘，心里与嘴上依然差 15–20 个百分点</h3>
+    <p>
+      关闭思考模式后，我们在 500 座验证塔上测了四句正反对称问法——<code>P0</code>（<em>lose stability?</em>，Yes=倒）、<code>P1</code>（<em>remain stable?</em>，No=倒）、<code>P3</code>（<em>Is this tower stable?</em>，No=倒）、<code>P4</code>（<em>Will this tower fall?</em>，Yes=倒）——并与 9 层冻结线性探针对照：
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 3 · 跨代、跨家族的读出断层：内部线性探针 AUROC vs 零样本单步直答 AUROC</h3>
+          <p class="fig-sub">500 座验证塔；即使在 2026 年新一代原生多模态模型中，浅中层探针（0.908–0.926）与零样本直答（0.501–0.720）之间仍存在约 0.20 以上的排序鸿沟</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 840 214" aria-label="三款多模态模型内部探针与零样本提示 AUROC 对比">
+          <line x1="238" y1="22" x2="238" y2="174" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+          <text x="238" y="14" text-anchor="middle" class="svg-muted">0.50 随机</text>
+          <line x1="354" y1="22" x2="354" y2="174" stroke="var(--border)" />
+          <text x="354" y="14" text-anchor="middle" class="svg-muted">0.60</text>
+          <line x1="470" y1="22" x2="470" y2="174" stroke="var(--border)" />
+          <text x="470" y="14" text-anchor="middle" class="svg-muted">0.70</text>
+          <line x1="586" y1="22" x2="586" y2="174" stroke="var(--border)" />
+          <text x="586" y="14" text-anchor="middle" class="svg-muted">0.80</text>
+          <line x1="702" y1="22" x2="702" y2="174" stroke="var(--border)" />
+          <text x="702" y="14" text-anchor="middle" class="svg-muted">0.90</text>
+
+          <text x="168" y="54" text-anchor="end" class="svg-label" style="font-weight:600">Qwen2.5-VL-7B (2025)</text>
+          <line x1="493.2" y1="50" x2="720.6" y2="50" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="239.2" y1="50" x2="493.2" y2="50" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="239.2" cy="50" r="5" fill="var(--comparison)" />
+          <circle cx="493.2" cy="50" r="5" fill="var(--comparison)" />
+          <text x="239.2" y="38" text-anchor="middle" class="svg-muted">P0 0.501</text>
+          <text x="493.2" y="38" text-anchor="middle" class="svg-muted">P1 0.720</text>
+          <circle cx="638.2" cy="50" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="720.6" cy="50" r="5.5" fill="var(--accent)" />
+          <text x="731" y="54" class="svg-num" style="fill:var(--accent)">0.916 (L16)</text>
+
+          <text x="168" y="106" text-anchor="end" class="svg-label" style="font-weight:600">Qwen3.5-4B (2026)</text>
+          <line x1="474.6" y1="102" x2="711.3" y2="102" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="402.7" y1="102" x2="474.6" y2="102" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="402.7" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="424.8" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="459.6" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="474.6" cy="102" r="5" fill="var(--comparison)" />
+          <text x="438" y="90" text-anchor="middle" class="svg-muted">四问法 0.642–0.704</text>
+          <circle cx="615.0" cy="102" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="711.3" cy="102" r="5.5" fill="var(--accent)" />
+          <text x="722" y="106" class="svg-num" style="fill:var(--accent)">0.908 (L28)</text>
+
+          <text x="168" y="158" text-anchor="end" class="svg-label" style="font-weight:600">Gemma-4-E4B (2026)</text>
+          <line x1="449.1" y1="154" x2="732.2" y2="154" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="294.8" y1="154" x2="449.1" y2="154" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="294.8" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="412.0" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="431.7" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="449.1" cy="154" r="5" fill="var(--comparison)" />
+          <text x="372" y="142" text-anchor="middle" class="svg-muted">四问法 0.549–0.682</text>
+          <circle cx="654.4" cy="154" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="732.2" cy="154" r="5.5" fill="var(--accent)" />
+          <text x="742" y="158" class="svg-num" style="fill:var(--accent)">0.926 (L5)</text>
+
+          <circle cx="195" cy="198" r="5" fill="var(--comparison)" />
+          <text x="206" y="202" class="svg-muted">单步零样本直答 AUROC（各问法区间）</text>
+          <circle cx="426" cy="198" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <text x="437" y="202" class="svg-muted">同形状组内探针 AUROC</text>
+          <circle cx="595" cy="198" r="5.5" fill="var(--accent)" />
+          <text x="606" y="202" class="svg-muted">线性探针峰值 AUROC</text>
+        </svg>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>线性探针峰值（Acc / AUROC / 同形状）</th>
+              <th><code>P0</code> Acc / AUROC</th>
+              <th><code>P1</code> Acc / AUROC</th>
+              <th><code>P3</code> Acc / AUROC</th>
+              <th><code>P4</code> Acc / AUROC</th>
+              <th class="num">四问法最优阈值 Acc 上限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Qwen2.5-VL-7B</code>（2025）</td>
+              <td><code>L16</code>: 84.4% / 0.916 / 0.845</td>
+              <td>52.6% / 0.501</td>
+              <td>50.0% / 0.720</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="num">—</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code>（2026）</td>
+              <td><code>L28</code>: 82.2% / 0.908 / 0.825</td>
+              <td>57.0% / 0.642</td>
+              <td>63.6% / 0.691</td>
+              <td>61.4% / 0.704</td>
+              <td>50.2% / 0.661</td>
+              <td class="num">67.0%</td>
+            </tr>
+            <tr class="highlight">
+              <td><code>Gemma-4-E4B</code>（2026）</td>
+              <td><code>L5</code>: 84.0% / <strong>0.926</strong> / <strong>0.859</strong></td>
+              <td>54.8% / 0.549</td>
+              <td>50.0% / 0.682</td>
+              <td>50.0% / 0.650</td>
+              <td>54.2% / 0.667</td>
+              <td class="num">65.2%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>几条规律跨代、跨家族几乎原样复现：</p>
+    <ul>
+      <li><strong>浅层信号极早成型</strong>：<code>Qwen3.5</code> 第 1 层探针 AUROC 已达 0.897，<code>Gemma-4</code> 第 5 层达到全场最高的 <strong>0.926</strong>（同形状 <strong>0.859</strong>），追平纯视觉模型 DINOv2-L。但即便事后帮输出头校准最优阈值消除偏置，单步直答的准确率天花板也只有 65%–67%。</li>
+      <li><strong>问法极性与字面偏置顽固存在</strong>：三款模型无一例外在正向问法 <code>P1</code> 上排序更强。更极端的是 <code>Gemma-4-E4B</code>——无论问“稳不稳（<code>P1</code>/<code>P3</code>）”还是问“倒不倒（<code>P4</code>）”，它在 94.2%–99.6% 的塔上都倾向于吐出字面“No”，导致 <code>P1</code>/<code>P3</code> 几乎全判倒塌而 <code>P4</code> 几乎全判稳定；<code>Qwen3.5-4B</code> 虽在 <code>P1</code> 拿到全场最高零样本准确率 63.6%，换成最直白的 <code>P4</code> 后依然在 99.8% 的塔上答 No（全猜稳，准确率 50.2%）。</li>
+    </ul>
+
+    <h3 id="sec-thinking">打开原生慢思考：没有救回准确率，反而普遍偏向“稳定”</h3>
+    <p>
+      既然浅中层已经存了 91%–93% 的线索，只是一步读不出来，那让模型多花几百个 token 慢慢推演，能不能把这部分潜力释放出来？我们在高度与标签严格平衡的 100 座验证子集（<code>val_100</code>）上开启原生思考（<code>max_new_tokens=1024</code>），并记录思考闭合后的 <code>Yes/No</code> 连续排序分（Post-Think AUROC）：
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 4 · 开启原生思考模式后的排序变化（左）与极端偏向“稳定”的召回失衡（右）</h3>
+          <p class="fig-sub"><code>val_100</code> 闭合子集对照（max_new_tokens = 1024）；一旦进入文本思考，两家模型漏掉了约九成会倒的塔</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <div class="fig-split equal">
+          <svg viewBox="0 0 448 220" aria-label="直答到思考后的 AUROC 位移">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">同闭合集 AUROC 变化：直答 → 思考后</text>
+            <line x1="202" y1="30" x2="202" y2="180" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+            <text x="202" y="194" text-anchor="middle" class="svg-muted">0.50</text>
+            <line x1="258" y1="30" x2="258" y2="180" stroke="var(--border)" />
+            <text x="258" y="194" text-anchor="middle" class="svg-muted">0.60</text>
+            <line x1="314" y1="30" x2="314" y2="180" stroke="var(--border)" />
+            <text x="314" y="194" text-anchor="middle" class="svg-muted">0.70</text>
+
+            <text x="110" y="56" text-anchor="end" class="svg-label">Gemma-4 · P0</text>
+            <line x1="149.9" y1="52" x2="235.5" y2="52" stroke="var(--series-teal)" stroke-width="2.5" />
+            <polygon points="241.8,52 233.8,47.5 233.8,56.5" fill="var(--series-teal)" />
+            <circle cx="149.9" cy="52" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="241.8" cy="52" r="5" fill="var(--series-teal)" />
+            <text x="251" y="56" class="svg-num" style="fill:var(--series-teal)">0.407 → 0.571</text>
+
+            <text x="110" y="94" text-anchor="end" class="svg-label">Gemma-4 · P1</text>
+            <line x1="240.6" y1="90" x2="218" y2="90" stroke="var(--comparison)" stroke-width="2.5" />
+            <polygon points="211.5,90 219.5,85.5 219.5,94.5" fill="var(--comparison)" />
+            <circle cx="240.6" cy="90" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="211.5" cy="90" r="5" fill="var(--comparison)" />
+            <text x="251" y="94" class="svg-num" style="fill:var(--comparison)">0.569 → 0.517</text>
+
+            <text x="110" y="132" text-anchor="end" class="svg-label">Qwen3.5 · P0</text>
+            <line x1="314.6" y1="128" x2="320.7" y2="128" stroke="var(--muted)" stroke-width="2.5" />
+            <circle cx="314.6" cy="128" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="320.7" cy="128" r="5" fill="var(--accent)" />
+            <text x="331" y="132" class="svg-num">0.701 → 0.712</text>
+
+            <text x="110" y="170" text-anchor="end" class="svg-label">Qwen3.5 · P1</text>
+            <line x1="279.3" y1="166" x2="242.5" y2="166" stroke="var(--comparison)" stroke-width="2.5" />
+            <polygon points="236.2,166 244.2,161.5 244.2,170.5" fill="var(--comparison)" />
+            <circle cx="279.3" cy="166" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="236.2" cy="166" r="5" fill="var(--comparison)" />
+            <text x="289" y="170" class="svg-num" style="fill:var(--comparison)">0.638 → 0.561</text>
+
+            <circle cx="122" cy="211" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <text x="132" y="215" class="svg-muted">同闭合集直答</text>
+            <circle cx="232" cy="211" r="4.5" fill="var(--comparison)" />
+            <text x="242" y="215" class="svg-muted">思考后下降</text>
+            <circle cx="322" cy="211" r="4.5" fill="var(--series-teal)" />
+            <text x="332" y="215" class="svg-muted">思考后上升</text>
+          </svg>
+
+          <svg viewBox="0 0 410 220" aria-label="思考模式闭合集倒塌召回与稳定召回对比">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">思考闭合后的召回失衡：倒塌召回 vs 稳定召回</text>
+
+            <text x="108" y="54" text-anchor="end" class="svg-label">Gemma-4 · P0</text>
+            <rect x="116" y="38" width="22.0" height="11" rx="2" fill="var(--comparison)" />
+            <text x="144" y="47" class="svg-num" style="fill:var(--comparison)">10%</text>
+            <rect x="116" y="53" width="202.4" height="11" rx="2" fill="var(--series-light)" />
+            <text x="325" y="62" class="svg-num">92%</text>
+
+            <text x="108" y="92" text-anchor="end" class="svg-label">Gemma-4 · P1</text>
+            <rect x="116" y="76" width="26.4" height="11" rx="2" fill="var(--comparison)" />
+            <text x="149" y="85" class="svg-num" style="fill:var(--comparison)">12%</text>
+            <rect x="116" y="91" width="198.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="321" y="100" class="svg-num">90%</text>
+
+            <text x="108" y="130" text-anchor="end" class="svg-label">Qwen3.5 · P0</text>
+            <rect x="116" y="114" width="17.6" height="11" rx="2" fill="var(--comparison)" />
+            <text x="140" y="123" class="svg-num" style="fill:var(--comparison)">8%</text>
+            <rect x="116" y="129" width="220.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="343" y="138" class="svg-num">100%</text>
+
+            <text x="108" y="168" text-anchor="end" class="svg-label">Qwen3.5 · P1</text>
+            <rect x="116" y="152" width="35.2" height="11" rx="2" fill="var(--comparison)" />
+            <text x="158" y="161" class="svg-num" style="fill:var(--comparison)">16%</text>
+            <rect x="116" y="167" width="220.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="343" y="176" class="svg-num">100%</text>
+
+            <rect x="116" y="202" width="11" height="11" rx="2" fill="var(--comparison)" />
+            <text x="132" y="211" class="svg-muted">倒塌召回（仅 8%–16%）</text>
+            <rect x="268" y="202" width="11" height="11" rx="2" fill="var(--series-light)" />
+            <text x="284" y="211" class="svg-muted">稳定召回（90%–100%）</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>问法</th>
+              <th class="num">思考闭合率</th>
+              <th class="num">闭合集思考 Acc</th>
+              <th class="num">闭合集判倒率</th>
+              <th>倒塌召回 / 稳定召回</th>
+              <th class="num">思考后 AUROC</th>
+              <th>同闭合集直答 Acc / AUROC</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Gemma-4-E4B</code></td>
+              <td><code>P0</code></td>
+              <td class="num">100%</td>
+              <td class="num">51.0%</td>
+              <td class="num">9.0%</td>
+              <td>10% / 92%</td>
+              <td class="num">0.571</td>
+              <td>46.0% / 0.407</td>
+            </tr>
+            <tr>
+              <td><code>Gemma-4-E4B</code></td>
+              <td><code>P1</code></td>
+              <td class="num">100%</td>
+              <td class="num">51.0%</td>
+              <td class="num">11.0%</td>
+              <td>12% / 90%</td>
+              <td class="num">0.517</td>
+              <td>49.0% / 0.569</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code></td>
+              <td><code>P0</code></td>
+              <td class="num">48%</td>
+              <td class="num">54.2%</td>
+              <td class="num">4.2%</td>
+              <td>8% / 100%</td>
+              <td class="num">0.712</td>
+              <td>64.6% / 0.701</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code></td>
+              <td><code>P1</code></td>
+              <td class="num">51%</td>
+              <td class="num">68.6%</td>
+              <td class="num">5.9%</td>
+              <td>16% / 100%</td>
+              <td class="num">0.561</td>
+              <td>66.7% / 0.638</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>结果出乎意料地一致：</p>
+    <ul>
+      <li><code>Gemma-4-E4B</code> 完整答完全部 100 题（平均思考 466–504 tokens），但 <code>P0</code> 和 <code>P1</code> 准确率双双停在 <strong>51.0%</strong>，<code>P1</code> 思考后排序分反而低于同子集不思考直答（0.517 vs 0.569）。</li>
+      <li><code>Qwen3.5-4B</code> 在 1,024 token 内截断了约一半（多为 3–4 块塔）。看它刚好想完的那批较简单的 2 块塔子集，不思考直答本来就有 64.6%–66.7%；打开思考后，<code>P0</code> 准确率反而掉到 54.2%，<code>P1</code> 排序分也从 0.638 降到 0.561。</li>
+      <li>两家模型一旦进入文本思考，<strong>89%–96% 的闭合样本都被判为“不会倒”</strong>，真会倒的塔漏掉了约九成。抽看少量思考记录可以看到一个常见模式：模型会先用自然语言逐块描述塔的结构，但在这一步就常出现数错块数、看混形状，或把明显偏心的叠放描述为“大致垂直对齐”；后续的力学推理虽然自洽，却建立在失真的文字描述之上。需要说明，这目前只是定性观察，尚未经过思考前后的表征因果检验。</li>
+    </ul>
+
+    <h2 id="sec-methods">四、几个值得记住的方法学细节与真图迁移</h2>
+    <p>除了主线结果，这三轮实验还留下三处容易被忽略的方法学细节与证据边界：</p>
+  </div>
+
+  <div class="wide">
+    <div class="excerpt-grid">
+      <div class="excerpt-card warn">
+        <div>
+          <div class="excerpt-head"><span>别只看准确率与恢复率</span><span class="badge warn">评测陷阱</span></div>
+          <p class="excerpt-body">阶段 1 中 <code>Qwen2.5</code> 在 <code>P1</code> 上表面准确率只有 50.0%（600 座全答 No），心里排序 AUROC 却高达 0.732；首轮 <code>L24</code> 干预表面救回 58 道错题，实际上是把 95.4% 的样本推向了同一侧，反倒改错了 70 道原本答对的题。</p>
+        </div>
+        <div class="excerpt-foot">二分类 VLM 评估与干预必须把 AUROC 与双向净变化分开报</div>
+      </div>
+      <div class="excerpt-card teal">
+        <div>
+          <div class="excerpt-head"><span>3D 打印真图（<em>n</em> = 20）分化</span><span class="badge teal">跨分布诊断</span></div>
+          <p class="excerpt-body">模拟集训出的探针迁移到 20 张实拍图（含 7 倒 vs 7 稳同背景子集）时，<code>DINOv2-L</code> 的全局 <code>CLS</code> 特征极稳（全体 AUROC <strong>0.956</strong>，同背景 <strong>0.918</strong>），而 <code>patch mean</code> 一换背景就降到 <strong>0.593</strong>。<code>Gemma-4</code> 浅层（<code>L5</code> 同背景 0.796，<code>L10</code> 1.000）很强，往语言深层（<code>L21–L42</code>）反倒回落到 0.37–0.47。</p>
+        </div>
+        <div class="excerpt-foot">真实样本仅 20 张（失稳仅 7 张），只宜作诊断线索</div>
+      </div>
+      <div class="excerpt-card accent">
+        <div>
+          <div class="excerpt-head"><span>线性探针 ≠ 物理世界模型</span><span class="badge accent">结论边界</span></div>
+          <p class="excerpt-body">Falling Tower 视角固定、背景单一、形状有限，1,200 张标注图训出的线性探针很可能主要利用了 2D 边缘偏移与不对称特征，不能直接等同于模型内化了可泛化的力学因果规律。</p>
+        </div>
+        <div class="excerpt-foot">阶段 2 运行于 T4 <code>float16</code>，正式发表级对比仍需原生 <code>bfloat16</code> 复核</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h2 id="sec-literature">五、与近期文献的对照和小结</h2>
+    <p>对照 2025–2026 年的同期工作，这三轮实验的位置可以划得很清楚：</p>
+    <ul>
+      <li><strong>补充了新的跨模态边界</strong>：将 <em>Plato's Key</em> 的免训练线性状态互换严格迁移到“纯视觉 → 多模态物理”，在锁定保留集上证实了跨模态非各向同性拉伸（Ridge 65.3% vs 正交 26.3%），并给出无监督映射无法纠正物理误判的阴性实证。</li>
+      <li><strong>在新一代模型上复核了已有趋势</strong>：VLM 内部表征高可解码性与读出断层已由 <em>Hidden in Plain Sight</em>（<code>arXiv:2506.08008</code>）、<em>Pixels to Principles</em>（<code>arXiv:2507.16572</code>）与 <em>Decodable Is Not Grounded</em>（<code>arXiv:2606.31257</code>）系统讨论；文本 CoT 与原生思考模式在视觉空间任务上的退化，也有 2026 年的多篇基准评测（如 <em>Chain-of-Thought Degrades Visual Spatial Reasoning Capabilities of Multimodal LLMs</em>, 2026.04；<em>When Thinking Hurts</em>, 2026.07）覆盖；而借助精确文字描述提升 Falling Tower 准确率本身也是原论文 <em>Physics Context Builders</em> 的主线。我们在 2026 年的 <code>Qwen3.5-4B</code> 和 <code>Gemma-4-E4B-it</code> 上观察到了同一趋势的延续。</li>
+    </ul>
+
+    <div class="callout teal">
+      <div class="callout-title">BOTTOM LINE · 核心实证小结</div>
+      <p>
+        就 Falling Tower 这一静态任务而言，核心实证已比较明确：<strong>纯视觉与多模态浅中层并不缺与稳定性高度相关的线性几何特征，但无论无监督线性注入、改写单步提示词，还是拉长文本思考链，都未能将这些隐式线索稳定地转化为准确的零样本物理判断。</strong>要进一步区分表征本身是否包含可泛化的力学因果，或探索免训练的潜空间重锚定，需要在多任务基准和像素级物理反事实场景上开展更直接的机制检验。
+      </p>
+    </div>
+
+    <div class="series-link">
+      <div>
+        <span class="label">延伸阅读 · COMPANION NOTES</span>
+        <strong>压缩、推理与跨模型的“钥匙”：读 Plato's Key 的一些笔记</strong>
+      </div>
+      <a href="{{ '/2026/11/27/platos-key.html' | relative_url }}">阅读前篇笔记 ↗</a>
+    </div>
+  </div>
+</article>

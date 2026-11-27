@@ -1,0 +1,599 @@
+---
+layout: article
+title: "Can Cross-Modal Linear Injection Awaken Physical “Dark Memories” in Multimodal LLMs?"
+date: 2026-11-27 18:00:00 +0800
+lang: en
+other_lang: zh-CN
+translation: /2026/11/27/cross-modal-physical-memory.html
+translation_label: 中文版
+topic: Multimodal models
+subject: "Empirical research · Multimodal intuitive physics"
+description: Three rounds of Falling Tower experiments testing DINOv2-to-Qwen linear injection, locked holdout controls, and native thinking mode in Qwen3.5-4B and Gemma-4-E4B.
+preview_chart_title: "Falling Tower accuracy"
+preview_chart:
+  - {label: Chance baseline, value: "50.0"}
+  - {label: Best zero-shot direct, value: "63.6"}
+  - {label: Internal linear probe, value: "84.4"}
+deck: >-
+  Between text-only LLMs, closed-form orthogonal rotation awakens 18% of “dark memories.” Carrying the same test to the Falling Tower intuitive-physics task across three rounds and two 2026 native multimodal families draws a sharp boundary: early layers already encode the cues, cross-modal spaces stretch anisotropically, and neither unsupervised injection, prompt rephrasing, nor native thinking mode bridges the readout gap.
+study_notes:
+  - "Task & splits: Falling Tower (4,864 simulated towers · 1,200 cal / 500 val / 600 locked holdout · 20 3D-printed real photos)"
+  - "Models: DINOv2-L · Qwen2.5-VL-7B · Qwen3.5-4B · Gemma-4-E4B-it"
+---
+
+<nav class="toc-links" aria-label="Sections">
+  <a href="#sec-round1">Round 1</a>
+  <a href="#sec-holdout">Locked holdout</a>
+  <a href="#sec-2026">2026 models</a>
+  <a href="#sec-thinking">Thinking mode</a>
+  <a href="#sec-methods">Methods &amp; real photos</a>
+  <a href="#sec-literature">Literature &amp; takeaways</a>
+</nav>
+
+<section class="kpi-strip" aria-label="Key findings">
+  <div class="kpi-card">
+    <div class="kpi-num">84.4% vs 52.6%</div>
+    <div class="kpi-label"><code>Qwen2.5-VL</code> L16 linear probe vs. single-step zero-shot direct answer (within-shape AUROC 0.845 vs. 0.552)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num">65.3% vs 26.3%</div>
+    <div class="kpi-label"><code>L22</code> locked-holdout takeover slope: anisotropic Ridge map vs. rigid orthogonal rotation (Δ<em>r</em> = +0.238)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num warn">−4.5 pp</div>
+    <div class="kpi-label"><code>L22</code> matched-image injection accuracy shift on 600 held-out towers (52.0% → 47.5%; label <em>r</em> = −0.047)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-num warn">89%–96%</div>
+    <div class="kpi-label">Share of completed native-thinking answers predicted “will not fall” across both 2026 models</div>
+  </div>
+</section>
+
+<article>
+  <div class="prose">
+    <p>
+      In November 2026, Stanford Hazy Research published <em>Plato's Key</em>: between text-only LLMs, without any fine-tuning, a single closed-form orthogonal rotation (Orthogonal Procrustes) plus a global scalar scaling factor allows a recipient model to directly use a donor model's internal hidden state and recover 18% of previously missed factual recalls (“dark memories”).
+    </p>
+    <p>
+      This raises a direct question: <strong>can the same idea carry over to multimodal physical judgment?</strong>
+    </p>
+    <p>
+      Multimodal LLMs often perform near chance on intuitive physics questions. One common hypothesis is that their visual front end discards fine-grained geometric information during vision-language alignment. If we linearly “translate” representations from a vision-only self-supervised model with no language supervision (such as DINOv2) into a multimodal LLM, could it act as a sharper “key” to awaken dormant physical judgments inside the model?
+    </p>
+    <p>
+      To test this, we ran three consecutive rounds of experiments on the static block-tower stability task <strong>Falling Tower</strong> (<code>arXiv:2412.08619</code>): starting from a locked-holdout confirmation of <code>DINOv2-L → Qwen2.5-VL-7B</code>, then extending across model families to two 2026 native multimodal and thinking models (<code>Qwen/Qwen3.5-4B</code> and <code>google/gemma-4-E4B-it</code>). The results did not confirm the initial optimistic expectation, but they drew a sharp boundary around representational geometry, readout bottlenecks, and native thinking mode.
+    </p>
+
+    <h2 id="sec-round1">1. Round 1 Finding: The Bottleneck Is Not the Visual Front End, but the Readout</h2>
+    <p>
+      We kept the experimental setup disciplined. From Falling Tower's 4,864 simulated block towers (2–4 blocks, given only the initial RGB frame), we drew height-balanced 1:1 splits with strictly disjoint scene IDs and image hashes: a <strong>calibration split (1,200 towers)</strong> used solely to fit linear maps and probes, a <strong>validation split (500 towers)</strong> for exploration and layer selection, and a <strong>held-out split (600 towers)</strong> kept locked for one-shot confirmation, alongside 20 official photos of 3D-printed real blocks to check out-of-distribution transfer.
+    </p>
+    <p>
+      In the initial round, we injected matched-image final-layer <code>DINOv2-L</code> features via an orthogonal map into layer 16 of <code>Qwen2.5-VL-7B</code> (injection strength α = 0.5). Across the 500 validation towers, accuracy barely moved: native accuracy was 52.6%, and post-injection accuracy stayed at 52.6% (95% CI [-1.0, +1.0] percentage points), indistinguishable from shuffled-image pairings (52.4%) and random orthogonal matrices (52.8%).
+    </p>
+    <p>
+      Yet when we froze all model weights and fitted a simple linear probe (logistic regression) to the hidden states on the calibration split, the picture changed immediately:
+    </p>
+    <ul>
+      <li><code>DINOv2-L</code> final-layer patch-mean probe: <strong>83.8%</strong> validation accuracy, <strong>0.920</strong> AUROC (the probability that an unstable tower scores higher than a stable one; 0.5 is chance);</li>
+      <li><code>Qwen2.5-VL</code> layer-16 final-token hidden-state probe: <strong>84.4%</strong> validation accuracy, <strong>0.916</strong> AUROC—and <strong>84.4%</strong> accuracy even on the 237 towers that Qwen itself answered wrong.</li>
+    </ul>
+    <p>
+      To rule out the dataset shortcut of memorizing block-shape sequences (which alone yields 78.8%), we evaluated stability ranking strictly <strong>within groups sharing the exact same block-shape sequence</strong> (within-shape AUROC): Qwen's probe still reached <strong>0.845</strong>, virtually tied with DINOv2 (<strong>0.843</strong>), while Qwen's native zero-shot output stood at only <strong>0.552</strong>.
+    </p>
+
+    <div class="callout">
+      <div class="callout-title">ROUND 1 CONCLUSION · STARTING HYPOTHESIS FALSIFIED</div>
+      <p>
+        <strong>Qwen's near-random zero-shot performance is not caused by its visual front end losing geometric cues.</strong> At least on this task, its own intermediate layers retain linearly separable signal comparable to a pure vision encoder; the break lies between internal representations and zero-shot readout.
+      </p>
+    </div>
+
+    <h2 id="sec-holdout">2. Opening the Locked Holdout: Signal Transfers Across Modalities, but Error Correction Fails</h2>
+    <p>
+      A flat first round does not by itself prove cross-modal injection fails. Re-checking <em>Plato's Key</em> revealed two key protocol differences. First, the paper preserves the recipient layer's vector scale using the Frobenius norm ratio of centered features, <em>s</em><sub>norm</sub> = ‖<em>Y<sub>c</sub></em>‖<sub><em>F</em></sub> / ‖<em>X<sub>c</sub></em>‖<sub><em>F</em></sub>, whereas our first-round least-squares scaling squashed deeper activations. Second, we had not yet localized which layer gives the final prompt token real causal leverage over the answer.
+    </p>
+    <p>
+      In Stage 1, we therefore ran a 10-layer sweep on the validation split together with same-model state swaps (<code>self_swap</code>) and a gray-image prefix ablation (showing the recipient only a uniform gray image while writing the original image's hidden state into a target layer). That produced the following layer profile:
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">Figure 1 · Final-token causal leverage by layer (left) and 28-layer probe vs. Logit Lens ranking (right)</h3>
+          <p class="fig-sub">Left: donor score transfer across 10 layers on 500 validation towers; right: 28-layer linear probe vs. Logit Lens stability AUROC on 600 held-out towers</p>
+        </div>
+      </div>
+      <img src="{{ '/assets/cross-modal-physical-memory/layer_profiles.png' | relative_url }}" width="1875" height="702" alt="Left: donor score transfer across 10 validation layers; right: 28-layer linear probe versus Logit Lens stability AUROC on 600 held-out towers.">
+      <div class="fig-caption">
+        Side by side: linear-probe AUROC stays near 0.90 from layer 1 to layer 28 while Logit Lens hovers near 0.50; causal leverage at the final prompt token emerges only around layers 18–22 and peaks at layer 22.
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>Read side by side, the two panels make the mechanism transparent:</p>
+    <ul>
+      <li><strong>Right panel:</strong> From layer 1 through layer 28, linear-probe AUROC for stability stays steady around 0.90—the signal never disappears—yet direct readout through the unembedding head (Logit Lens) hovers near 0.50 across the entire network.</li>
+      <li><strong>Left panel:</strong> Before layer 16, replacing the final token barely moves the output (same-model gray-prefix swap correlation is only 0.223, with score standard deviation &lt; 0.010). Between <strong>layers 18 and 22</strong>, causal leverage surges abruptly: by layer 22, same-model gray-prefix correlation jumps to <strong>0.995</strong>, and the learned cross-modal map also peaks at layer 22.</li>
+    </ul>
+    <p>
+      We locked layer 22 (α = 1.0) on the validation split and opened the untouched 600 held-out towers once. The outcome split into two seemingly contradictory—yet internally consistent—halves.
+    </p>
+    <p>
+      <strong>First half: Cross-modal transfer is real, and cross-modal geometry is more than a rigid rotation.</strong> The learned orthogonal map beats the same-donor random orthogonal control by Δ<em>r</em> = +0.238 (95% CI [+0.144, +0.333], 10,000 permutations jointly stratified by donor and recipient tower height, two-sided <em>p</em> = 1/10,001). Equally notable: <strong>between text-only LLMs, a rigid orthogonal rotation often suffices; from a vision-only encoder to a multimodal LLM, allowing anisotropic scaling via Ridge raises the takeover slope from 26.3% to 65.3%.</strong> Cross-modal latent spaces exhibit substantial directional stretching rather than a pure coordinate rotation.
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">Figure 2 · Locked-holdout <code>L22</code> transfer (left) and what the injected signal actually carries (right)</h3>
+          <p class="fig-sub">Left: correlation r with donor native score (95% CI whiskers) and takeover slope across 600 held-out towers; right: injected L22 signal tracks donor score and tower height, not true collapse</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <div class="fig-split">
+          <svg viewBox="0 0 470 218" aria-label="L22 locked-holdout correlation and takeover slope">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">Corr. r with donor native score (95% CI) · slope</text>
+
+            <line x1="154" y1="32" x2="154" y2="188" stroke="var(--border-strong)" />
+            <line x1="259" y1="32" x2="259" y2="188" stroke="var(--border)" stroke-dasharray="3 3" />
+            <line x1="364" y1="32" x2="364" y2="188" stroke="var(--border)" />
+            <text x="154" y="205" text-anchor="middle" class="svg-muted">0.0</text>
+            <text x="259" y="205" text-anchor="middle" class="svg-muted">0.5</text>
+            <text x="364" y="205" text-anchor="middle" class="svg-muted">1.0</text>
+
+            <text x="146" y="57" text-anchor="end" class="svg-muted">Self-swap (upper ref)</text>
+            <rect x="154" y="45" width="208.5" height="16" rx="3" fill="var(--muted)" fill-opacity="0.25" />
+            <circle cx="362.5" cy="53" r="4.5" fill="var(--muted)" />
+            <text x="372" y="57" class="svg-num">0.993 · 100%</text>
+
+            <text x="146" y="95" text-anchor="end" class="svg-label" style="font-weight:600">Ridge map (λ=1)</text>
+            <rect x="154" y="83" width="142.6" height="16" rx="3" fill="var(--series-teal)" fill-opacity="0.22" />
+            <line x1="282.9" y1="91" x2="308.6" y2="91" stroke="var(--series-teal)" stroke-width="2.5" />
+            <circle cx="296.6" cy="91" r="5" fill="var(--series-teal)" />
+            <text x="316" y="95" class="svg-num" style="fill:var(--series-teal)">0.679 · 65.3%</text>
+
+            <text x="146" y="133" text-anchor="end" class="svg-label" style="font-weight:600">Learned orth. (primary)</text>
+            <rect x="154" y="121" width="96.4" height="16" rx="3" fill="var(--accent)" fill-opacity="0.22" />
+            <line x1="236.3" y1="129" x2="263.6" y2="129" stroke="var(--accent)" stroke-width="2.5" />
+            <circle cx="250.4" cy="129" r="5" fill="var(--accent)" />
+            <text x="272" y="133" class="svg-num" style="fill:var(--accent)">0.459 · 26.3%</text>
+
+            <text x="146" y="171" text-anchor="end" class="svg-muted">Random orth. control</text>
+            <rect x="154" y="159" width="46.4" height="16" rx="3" fill="var(--border)" />
+            <line x1="184.5" y1="167" x2="216.6" y2="167" stroke="var(--muted)" stroke-width="2" />
+            <circle cx="200.4" cy="167" r="4.5" fill="var(--muted)" />
+            <text x="225" y="171" class="svg-muted">0.221 · 4.2%</text>
+          </svg>
+
+          <svg viewBox="0 0 416 218" aria-label="Correlation breakdown of L22 injected signal">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">What does the L22 signal correlate with? (r)</text>
+
+            <line x1="184" y1="32" x2="184" y2="136" stroke="var(--border-strong)" stroke-dasharray="3 3" />
+            <text x="184" y="150" text-anchor="middle" class="svg-muted">0</text>
+            <line x1="280" y1="32" x2="280" y2="136" stroke="var(--border)" />
+            <text x="280" y="150" text-anchor="middle" class="svg-muted">+0.4</text>
+
+            <text x="132" y="56" text-anchor="end" class="svg-label">Donor P0 native score</text>
+            <rect x="184" y="45" width="110.2" height="15" rx="3" fill="var(--accent)" />
+            <text x="301" y="56" class="svg-num" style="fill:var(--accent)">+0.459</text>
+
+            <text x="132" y="90" text-anchor="end" class="svg-label">Donor tower height</text>
+            <rect x="184" y="79" width="102.2" height="15" rx="3" fill="var(--series-light)" />
+            <text x="293" y="90" class="svg-num">+0.426</text>
+
+            <text x="132" y="124" text-anchor="end" class="svg-label" style="font-weight:600">True collapse label</text>
+            <rect x="172.7" y="113" width="11.3" height="15" rx="2" fill="var(--comparison)" />
+            <line x1="153.3" y1="120.5" x2="191.7" y2="120.5" stroke="var(--comparison)" stroke-width="2" />
+            <text x="199" y="124" class="svg-num" style="fill:var(--comparison)">−0.047 (CI crosses 0)</text>
+
+            <rect x="8" y="164" width="400" height="46" rx="4" fill="var(--surface)" stroke="var(--border)" />
+            <text x="18" y="184" class="svg-muted">Matched-image accuracy: 52.0% → 47.5% (−4.5 pp, 95% CI [−8.3, −0.7])</text>
+            <text x="18" y="201" class="svg-muted">Error pool (203): matched 13/203 (6.4%) &lt; wrong image 21/203 (10.3%)</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th><code>L22</code> full replacement (600 held-out towers, mean-baseline subtracted)</th>
+              <th class="num">Corr. <em>r</em> with donor native score (95% CI)</th>
+              <th class="num">Slope rel. to self-swap</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Same-model state swap (upper reference)</td>
+              <td class="num">0.993 (0.991–0.994)</td>
+              <td class="num">100.0%</td>
+            </tr>
+            <tr class="highlight">
+              <td><strong>Learned orthogonal map, norm-matched (primary test)</strong></td>
+              <td class="num"><strong>0.459 (0.392–0.522)</strong></td>
+              <td class="num"><strong>26.3%</strong></td>
+            </tr>
+            <tr>
+              <td>Same-donor random orthogonal map, norm-matched</td>
+              <td class="num">0.221 (0.145–0.298)</td>
+              <td class="num">4.2%</td>
+            </tr>
+            <tr>
+              <td>CV-rescaled Ridge map (λ = 1)</td>
+              <td class="num">0.679 (0.614–0.736)</td>
+              <td class="num"><strong>65.3%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="fig-caption">
+        The learned orthogonal map exceeds the same-donor random control by Δ<em>r</em> = +0.238 (10,000 height-stratified permutations, two-sided <em>p</em> = 1/10,001), confirming real cross-modal signal transfer—bounded by the recipient's own decision subspace.
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      <strong>Second half: Physical error correction still fails, and overall accuracy drops by 4.5 percentage points.</strong> In the secondary matched-image injection test, the learned layer-22 orthogonal map lowered overall accuracy from 52.0% (312/600) to 47.5% (285/600; 95% CI [-8.3, -0.7] percentage points). On the pre-registered target error pool (203 unstable towers), matched-image injection recovered only 13/203 (6.4%)—less than injecting an unrelated wrong image, which flipped 21/203 (10.3%).
+    </p>
+    <p>
+      Breaking down the correlations explains why: the signal injected into layer 22 correlated strongly with donor tower height (<em>r</em> = 0.426) and faithfully transmitted the donor's native score under prompt <code>P0</code>, yet correlated with the <strong>ground-truth collapse label at only <em>r</em> = −0.047</strong> (95% CI [-0.128, +0.032]). Unsupervised paired alignment learns to map DINOv2 into Qwen's existing <code>P0</code> decision subspace; when that subspace is not aligned with physical stability, translating more faithfully simply transmits the recipient's own bias.
+    </p>
+
+    <h2 id="sec-2026">3. Does Moving to 2026 Native Multimodal Models Make the Problem Disappear?</h2>
+    <p>
+      Stage 1 left an obvious objection: <code>Qwen2.5-VL-7B</code> is an early-2025 model with a grafted external vision encoder and no native reasoning mode. If we move to 2026 native multimodal models and turn on native Thinking Mode, is this readout gap already gone?
+    </p>
+    <p>
+      We selected two lightweight 2026 native multimodal models—Alibaba's <strong><code>Qwen/Qwen3.5-4B</code></strong> and Google's <strong><code>google/gemma-4-E4B-it</code></strong> (4.5B effective active parameters / 8B total)—and re-ran the evaluation on the exact same <code>cal</code> (1,200), <code>val</code> (500), and 20 real-photo sets without touching the held-out split. By pinning Gemma 4's per-layer token embedding tables in host RAM and unloading its unused audio tower, both models ran in native <code>float16</code> on a single free Tesla T4 (verified zero <code>NaN</code>s or overflows across all tables).
+    </p>
+
+    <h3>Single-Step Direct Answers: Sensitive to Phrasing, Still 15–20 Points Behind Internal Probes</h3>
+    <p>
+      With thinking mode disabled, we tested four symmetric positive/negative prompts on the 500 validation towers—<code>P0</code> (<em>lose stability?</em>, Yes = fall), <code>P1</code> (<em>remain stable?</em>, No = fall), <code>P3</code> (<em>Is this tower stable?</em>, No = fall), and <code>P4</code> (<em>Will this tower fall?</em>, Yes = fall)—alongside 9-layer frozen linear probes:
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">Figure 3 · Persistent readout gap across generations: internal linear probes vs. zero-shot direct AUROC</h3>
+          <p class="fig-sub">500 validation towers; even in 2026 native multimodal models, a gap of roughly 0.20+ AUROC remains between internal probes (0.908–0.926) and zero-shot direct answers (0.501–0.720)</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 840 214" aria-label="Internal linear probe versus zero-shot prompt AUROC across three models">
+          <line x1="238" y1="22" x2="238" y2="174" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+          <text x="238" y="14" text-anchor="middle" class="svg-muted">0.50 chance</text>
+          <line x1="354" y1="22" x2="354" y2="174" stroke="var(--border)" />
+          <text x="354" y="14" text-anchor="middle" class="svg-muted">0.60</text>
+          <line x1="470" y1="22" x2="470" y2="174" stroke="var(--border)" />
+          <text x="470" y="14" text-anchor="middle" class="svg-muted">0.70</text>
+          <line x1="586" y1="22" x2="586" y2="174" stroke="var(--border)" />
+          <text x="586" y="14" text-anchor="middle" class="svg-muted">0.80</text>
+          <line x1="702" y1="22" x2="702" y2="174" stroke="var(--border)" />
+          <text x="702" y="14" text-anchor="middle" class="svg-muted">0.90</text>
+
+          <text x="168" y="54" text-anchor="end" class="svg-label" style="font-weight:600">Qwen2.5-VL-7B (2025)</text>
+          <line x1="493.2" y1="50" x2="720.6" y2="50" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="239.2" y1="50" x2="493.2" y2="50" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="239.2" cy="50" r="5" fill="var(--comparison)" />
+          <circle cx="493.2" cy="50" r="5" fill="var(--comparison)" />
+          <text x="239.2" y="38" text-anchor="middle" class="svg-muted">P0 0.501</text>
+          <text x="493.2" y="38" text-anchor="middle" class="svg-muted">P1 0.720</text>
+          <circle cx="638.2" cy="50" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="720.6" cy="50" r="5.5" fill="var(--accent)" />
+          <text x="731" y="54" class="svg-num" style="fill:var(--accent)">0.916 (L16)</text>
+
+          <text x="168" y="106" text-anchor="end" class="svg-label" style="font-weight:600">Qwen3.5-4B (2026)</text>
+          <line x1="474.6" y1="102" x2="711.3" y2="102" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="402.7" y1="102" x2="474.6" y2="102" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="402.7" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="424.8" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="459.6" cy="102" r="4.5" fill="var(--comparison)" />
+          <circle cx="474.6" cy="102" r="5" fill="var(--comparison)" />
+          <text x="438" y="90" text-anchor="middle" class="svg-muted">4 prompts 0.642–0.704</text>
+          <circle cx="615.0" cy="102" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="711.3" cy="102" r="5.5" fill="var(--accent)" />
+          <text x="722" y="106" class="svg-num" style="fill:var(--accent)">0.908 (L28)</text>
+
+          <text x="168" y="158" text-anchor="end" class="svg-label" style="font-weight:600">Gemma-4-E4B (2026)</text>
+          <line x1="449.1" y1="154" x2="732.2" y2="154" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.5" />
+          <line x1="294.8" y1="154" x2="449.1" y2="154" stroke="var(--comparison-light)" stroke-width="4" />
+          <circle cx="294.8" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="412.0" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="431.7" cy="154" r="4.5" fill="var(--comparison)" />
+          <circle cx="449.1" cy="154" r="5" fill="var(--comparison)" />
+          <text x="372" y="142" text-anchor="middle" class="svg-muted">4 prompts 0.549–0.682</text>
+          <circle cx="654.4" cy="154" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <circle cx="732.2" cy="154" r="5.5" fill="var(--accent)" />
+          <text x="742" y="158" class="svg-num" style="fill:var(--accent)">0.926 (L5)</text>
+
+          <circle cx="195" cy="198" r="5" fill="var(--comparison)" />
+          <text x="206" y="202" class="svg-muted">Zero-shot direct AUROC (prompt range)</text>
+          <circle cx="436" cy="198" r="5" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="2.2" />
+          <text x="447" y="202" class="svg-muted">Within-shape probe AUROC</text>
+          <circle cx="614" cy="198" r="5.5" fill="var(--accent)" />
+          <text x="625" y="202" class="svg-muted">Peak linear probe AUROC</text>
+        </svg>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Peak linear probe (Acc / AUROC / within-shape)</th>
+              <th><code>P0</code> Acc / AUROC</th>
+              <th><code>P1</code> Acc / AUROC</th>
+              <th><code>P3</code> Acc / AUROC</th>
+              <th><code>P4</code> Acc / AUROC</th>
+              <th class="num">Best-threshold Acc ceiling (4 prompts)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Qwen2.5-VL-7B</code> (2025)</td>
+              <td><code>L16</code>: 84.4% / 0.916 / 0.845</td>
+              <td>52.6% / 0.501</td>
+              <td>50.0% / 0.720</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="num">—</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code> (2026)</td>
+              <td><code>L28</code>: 82.2% / 0.908 / 0.825</td>
+              <td>57.0% / 0.642</td>
+              <td>63.6% / 0.691</td>
+              <td>61.4% / 0.704</td>
+              <td>50.2% / 0.661</td>
+              <td class="num">67.0%</td>
+            </tr>
+            <tr class="highlight">
+              <td><code>Gemma-4-E4B</code> (2026)</td>
+              <td><code>L5</code>: 84.0% / <strong>0.926</strong> / <strong>0.859</strong></td>
+              <td>54.8% / 0.549</td>
+              <td>50.0% / 0.682</td>
+              <td>50.0% / 0.650</td>
+              <td>54.2% / 0.667</td>
+              <td class="num">65.2%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>The same patterns recurred almost verbatim across generations and model families:</p>
+    <ul>
+      <li><strong>Shallow signals emerge remarkably early:</strong> <code>Qwen3.5</code> already reaches 0.897 probe AUROC at layer 1, and <code>Gemma-4</code> peaks at layer 5 with an overall high of <strong>0.926</strong> (<strong>0.859</strong> within-shape), matching pure vision DINOv2-L. Yet even after post-hoc threshold calibration removes output bias, the single-step direct-answer accuracy ceiling sits at only 65%–67%.</li>
+      <li><strong>Prompt polarity and literal token bias persist:</strong> All three models rank stability better under the positively framed prompt <code>P1</code>. More strikingly, <code>Gemma-4-E4B</code> emits the literal token “No” on 94.2%–99.6% of towers regardless of whether we ask if the tower is stable (<code>P1</code>/<code>P3</code>) or will fall (<code>P4</code>), classifying nearly every tower as falling under <code>P1</code>/<code>P3</code> and nearly every tower as stable under <code>P4</code>. Even though <code>Qwen3.5-4B</code> reaches the highest zero-shot accuracy on <code>P1</code> (63.6%), switching to the straightforward <code>P4</code> causes it to answer “No” on 99.8% of towers (predicting stable almost everywhere, 50.2% accuracy).</li>
+    </ul>
+
+    <h3 id="sec-thinking">Turning On Native Thinking Mode: Accuracy Does Not Recover, and Predictions Swing Heavily Toward “Stable”</h3>
+    <p>
+      If 91%–93% AUROC is already sitting in early-to-middle layers and simply fails to come out in a single step, can spending several hundred tokens of native reasoning unlock it? We enabled native thinking (<code>max_new_tokens=1024</code>) on a 100-tower validation subset strictly balanced by height and label (<code>val_100</code>), recording both closed-thought accuracy and the post-think continuous <code>Yes/No</code> ranking score (Post-Think AUROC):
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">Figure 4 · Direct vs. Post-Think AUROC shift (left) and severe “stable” recall asymmetry (right)</h3>
+          <p class="fig-sub">Matched closed subsets on <code>val_100</code> (max_new_tokens = 1024); once text reasoning starts, both models miss roughly nine out of ten collapsing towers</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <div class="fig-split equal">
+          <svg viewBox="0 0 448 220" aria-label="Direct to Post-Think AUROC shift on matched closed subsets">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">AUROC on matched closed set: direct → post-think</text>
+            <line x1="202" y1="30" x2="202" y2="180" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+            <text x="202" y="194" text-anchor="middle" class="svg-muted">0.50</text>
+            <line x1="258" y1="30" x2="258" y2="180" stroke="var(--border)" />
+            <text x="258" y="194" text-anchor="middle" class="svg-muted">0.60</text>
+            <line x1="314" y1="30" x2="314" y2="180" stroke="var(--border)" />
+            <text x="314" y="194" text-anchor="middle" class="svg-muted">0.70</text>
+
+            <text x="110" y="56" text-anchor="end" class="svg-label">Gemma-4 · P0</text>
+            <line x1="149.9" y1="52" x2="235.5" y2="52" stroke="var(--series-teal)" stroke-width="2.5" />
+            <polygon points="241.8,52 233.8,47.5 233.8,56.5" fill="var(--series-teal)" />
+            <circle cx="149.9" cy="52" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="241.8" cy="52" r="5" fill="var(--series-teal)" />
+            <text x="251" y="56" class="svg-num" style="fill:var(--series-teal)">0.407 → 0.571</text>
+
+            <text x="110" y="94" text-anchor="end" class="svg-label">Gemma-4 · P1</text>
+            <line x1="240.6" y1="90" x2="218" y2="90" stroke="var(--comparison)" stroke-width="2.5" />
+            <polygon points="211.5,90 219.5,85.5 219.5,94.5" fill="var(--comparison)" />
+            <circle cx="240.6" cy="90" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="211.5" cy="90" r="5" fill="var(--comparison)" />
+            <text x="251" y="94" class="svg-num" style="fill:var(--comparison)">0.569 → 0.517</text>
+
+            <text x="110" y="132" text-anchor="end" class="svg-label">Qwen3.5 · P0</text>
+            <line x1="314.6" y1="128" x2="320.7" y2="128" stroke="var(--muted)" stroke-width="2.5" />
+            <circle cx="314.6" cy="128" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="320.7" cy="128" r="5" fill="var(--accent)" />
+            <text x="331" y="132" class="svg-num">0.701 → 0.712</text>
+
+            <text x="110" y="170" text-anchor="end" class="svg-label">Qwen3.5 · P1</text>
+            <line x1="279.3" y1="166" x2="242.5" y2="166" stroke="var(--comparison)" stroke-width="2.5" />
+            <polygon points="236.2,166 244.2,161.5 244.2,170.5" fill="var(--comparison)" />
+            <circle cx="279.3" cy="166" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <circle cx="236.2" cy="166" r="5" fill="var(--comparison)" />
+            <text x="289" y="170" class="svg-num" style="fill:var(--comparison)">0.638 → 0.561</text>
+
+            <circle cx="116" cy="211" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+            <text x="126" y="215" class="svg-muted">Direct answer</text>
+            <circle cx="222" cy="211" r="4.5" fill="var(--comparison)" />
+            <text x="232" y="215" class="svg-muted">Post-think drop</text>
+            <circle cx="332" cy="211" r="4.5" fill="var(--series-teal)" />
+            <text x="342" y="215" class="svg-muted">Post-think gain</text>
+          </svg>
+
+          <svg viewBox="0 0 410 220" aria-label="Fall recall versus stable recall after thinking">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">Post-think recall asymmetry: fall vs. stable</text>
+
+            <text x="108" y="54" text-anchor="end" class="svg-label">Gemma-4 · P0</text>
+            <rect x="116" y="38" width="22.0" height="11" rx="2" fill="var(--comparison)" />
+            <text x="144" y="47" class="svg-num" style="fill:var(--comparison)">10%</text>
+            <rect x="116" y="53" width="202.4" height="11" rx="2" fill="var(--series-light)" />
+            <text x="325" y="62" class="svg-num">92%</text>
+
+            <text x="108" y="92" text-anchor="end" class="svg-label">Gemma-4 · P1</text>
+            <rect x="116" y="76" width="26.4" height="11" rx="2" fill="var(--comparison)" />
+            <text x="149" y="85" class="svg-num" style="fill:var(--comparison)">12%</text>
+            <rect x="116" y="91" width="198.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="321" y="100" class="svg-num">90%</text>
+
+            <text x="108" y="130" text-anchor="end" class="svg-label">Qwen3.5 · P0</text>
+            <rect x="116" y="114" width="17.6" height="11" rx="2" fill="var(--comparison)" />
+            <text x="140" y="123" class="svg-num" style="fill:var(--comparison)">8%</text>
+            <rect x="116" y="129" width="220.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="343" y="138" class="svg-num">100%</text>
+
+            <text x="108" y="168" text-anchor="end" class="svg-label">Qwen3.5 · P1</text>
+            <rect x="116" y="152" width="35.2" height="11" rx="2" fill="var(--comparison)" />
+            <text x="158" y="161" class="svg-num" style="fill:var(--comparison)">16%</text>
+            <rect x="116" y="167" width="220.0" height="11" rx="2" fill="var(--series-light)" />
+            <text x="343" y="176" class="svg-num">100%</text>
+
+            <rect x="116" y="202" width="11" height="11" rx="2" fill="var(--comparison)" />
+            <text x="132" y="211" class="svg-muted">Fall recall (8%–16%)</text>
+            <rect x="256" y="202" width="11" height="11" rx="2" fill="var(--series-light)" />
+            <text x="272" y="211" class="svg-muted">Stable recall (90%–100%)</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Prompt</th>
+              <th class="num">Closure rate</th>
+              <th class="num">Closed-set Think Acc</th>
+              <th class="num">Pred. fall rate</th>
+              <th>Fall / stable recall</th>
+              <th class="num">Post-Think AUROC</th>
+              <th>Direct Acc / AUROC (same closed set)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Gemma-4-E4B</code></td>
+              <td><code>P0</code></td>
+              <td class="num">100%</td>
+              <td class="num">51.0%</td>
+              <td class="num">9.0%</td>
+              <td>10% / 92%</td>
+              <td class="num">0.571</td>
+              <td>46.0% / 0.407</td>
+            </tr>
+            <tr>
+              <td><code>Gemma-4-E4B</code></td>
+              <td><code>P1</code></td>
+              <td class="num">100%</td>
+              <td class="num">51.0%</td>
+              <td class="num">11.0%</td>
+              <td>12% / 90%</td>
+              <td class="num">0.517</td>
+              <td>49.0% / 0.569</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code></td>
+              <td><code>P0</code></td>
+              <td class="num">48%</td>
+              <td class="num">54.2%</td>
+              <td class="num">4.2%</td>
+              <td>8% / 100%</td>
+              <td class="num">0.712</td>
+              <td>64.6% / 0.701</td>
+            </tr>
+            <tr>
+              <td><code>Qwen3.5-4B</code></td>
+              <td><code>P1</code></td>
+              <td class="num">51%</td>
+              <td class="num">68.6%</td>
+              <td class="num">5.9%</td>
+              <td>16% / 100%</td>
+              <td class="num">0.561</td>
+              <td>66.7% / 0.638</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>The results were strikingly consistent:</p>
+    <ul>
+      <li><code>Gemma-4-E4B</code> finished all 100 questions (averaging 466–504 thinking tokens), yet accuracy stayed flat at <strong>51.0%</strong> on both <code>P0</code> and <code>P1</code>, and Post-Think AUROC on <code>P1</code> dropped below direct no-thinking answers on the same subset (0.517 vs. 0.569).</li>
+      <li><code>Qwen3.5-4B</code> hit the 1,024-token cap on roughly half the towers (mostly 3–4 blocks). On the easier 2-block subset where it did finish thinking, direct no-thinking accuracy was already 64.6%–66.7%; turning thinking on dropped <code>P0</code> accuracy to 54.2% and lowered <code>P1</code> AUROC from 0.638 to 0.561.</li>
+      <li>Once either model entered text-based thinking, <strong>89%–96% of completed examples were predicted as “will not fall”</strong>, missing roughly nine out of ten collapsing towers. Spot-checking reasoning traces shows a recurring pattern: the model first describes the tower block by block in natural language, but frequently miscounts blocks, confuses shapes, or describes clearly off-center stacks as “roughly vertically aligned.” Its subsequent mechanical reasoning is internally coherent, yet built on a distorted verbal description. To be clear, this remains a qualitative observation and has not yet been tested causally before versus after thinking.</li>
+    </ul>
+
+    <h2 id="sec-methods">4. Methodological Details Worth Keeping in Mind—and Real-Photo Transfer</h2>
+    <p>Beyond the main results, three rounds of experiments surfaced three easy-to-miss methodological details and scope limits:</p>
+  </div>
+
+  <div class="wide">
+    <div class="excerpt-grid">
+      <div class="excerpt-card warn">
+        <div>
+          <div class="excerpt-head"><span>Look past binary accuracy</span><span class="badge warn">Eval pitfall</span></div>
+          <p class="excerpt-body">In Stage 1, <code>Qwen2.5</code> had only 50.0% surface accuracy on <code>P1</code> (answering “No” on all 600 towers), yet its continuous ranking AUROC was 0.732. Likewise, our initial <code>L24</code> intervention appeared to “rescue” 58 errors while pushing 95.4% of samples to one side and breaking 70 previously correct answers.</p>
+        </div>
+        <div class="excerpt-foot">Always separate continuous AUROC from two-way net accuracy change</div>
+      </div>
+      <div class="excerpt-card teal">
+        <div>
+          <div class="excerpt-head"><span>Real 3D-printed photos (<em>n</em> = 20)</span><span class="badge teal">OOD diagnostic</span></div>
+          <p class="excerpt-body">Transferred directly to 20 real photos (7 fall vs. 7 stable same-background), <code>DINOv2-L</code> global <code>CLS</code> stayed steady (overall AUROC <strong>0.956</strong>, same-background <strong>0.918</strong>), whereas <code>patch mean</code> fell to <strong>0.593</strong> when backgrounds changed. <code>Gemma-4</code> shallow probes transferred strongly (<code>L5</code> 0.796, <code>L10</code> 1.000) but dropped to 0.37–0.47 in deeper language layers (<code>L21–L42</code>).</p>
+        </div>
+        <div class="excerpt-foot">Only 20 real photos (7 unstable)—treat strictly as diagnostic clues</div>
+      </div>
+      <div class="excerpt-card accent">
+        <div>
+          <div class="excerpt-head"><span>Linear probe ≠ world model</span><span class="badge accent">Scope limit</span></div>
+          <p class="excerpt-body">Falling Tower uses a fixed camera, uniform background, and small set of block shapes; a linear probe fitted on 1,200 labeled renders may rely heavily on 2D edge offsets and visual asymmetry rather than generalizable causal mechanics.</p>
+        </div>
+        <div class="excerpt-foot">Stage 2 ran in T4 <code>float16</code>; formal benchmarks still warrant native <code>bfloat16</code> checks</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h2 id="sec-literature">5. Relation to Recent Literature and Takeaways</h2>
+    <p>Placed against 2025–2026 work, the contribution of these three rounds sits in a clear spot:</p>
+    <ul>
+      <li><strong>A sharper cross-modal boundary:</strong> We carried <em>Plato's Key</em>'s training-free linear state swap rigorously into the “vision-only → multimodal physics” setting, confirmed anisotropic cross-modal stretching on a locked holdout (Ridge 65.3% vs. orthogonal 26.3%), and provided negative empirical evidence that unsupervised alignment cannot correct physical misjudgments.</li>
+      <li><strong>Confirming broader trends on 2026 models:</strong> High internal linear decodability paired with readout bottlenecks in VLMs has been systematically analyzed in <em>Hidden in Plain Sight</em> (<code>arXiv:2506.08008</code>), <em>Pixels to Principles</em> (<code>arXiv:2507.16572</code>), and <em>Decodable Is Not Grounded</em> (<code>arXiv:2606.31257</code>); degradation of visual-spatial reasoning under text CoT and native thinking modes has likewise been documented in 2026 benchmarks (<em>Chain-of-Thought Degrades Visual Spatial Reasoning Capabilities of Multimodal LLMs</em>, April 2026; <em>When Thinking Hurts</em>, July 2026); and improving Falling Tower accuracy via accurate verbal scene descriptions was itself the central theme of the original <em>Physics Context Builders</em> paper. Our results show the same pattern persisting in 2026's <code>Qwen3.5-4B</code> and <code>Gemma-4-E4B-it</code>.</li>
+    </ul>
+
+    <div class="callout teal">
+      <div class="callout-title">BOTTOM LINE · EMPIRICAL SUMMARY</div>
+      <p>
+        For the static Falling Tower task, the core empirical picture is clear: <strong>neither pure vision encoders nor early-to-middle layers of multimodal LLMs lack linear geometric features strongly correlated with stability, yet unsupervised linear injection, single-step prompt rephrasing, and longer text-only thinking chains all fail to convert those implicit cues reliably into accurate zero-shot physical judgments.</strong> Separating whether internal representations encode generalizable causal mechanics—or testing training-free latent re-anchoring—will require direct mechanistic probes across multi-task benchmarks and pixel-level physical counterfactuals.
+      </p>
+    </div>
+
+    <div class="series-link">
+      <div>
+        <span class="label">COMPANION READING NOTES</span>
+        <strong>Compression, Reasoning, and Cross-Model “Keys”: Notes on Plato's Key</strong>
+      </div>
+      <a href="{{ '/2026/11/27/platos-key-en.html' | relative_url }}">Read the reading notes ↗</a>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,322 @@
+---
+layout: article
+title: "压缩、推理与跨模型的“钥匙”：读 Plato's Key 的一些笔记"
+date: 2026-11-27 12:00:00 +0800
+hidden: true
+lang: zh-CN
+topic: 表征与推理
+subject: "Reading Notes · 表征与推理"
+other_lang: en
+translation: /2026/11/27/platos-key-en.html
+translation_label: English version
+deck: >-
+  从 Stanford Hazy Research 的 Plato's Key 出发，梳理跨模型闭式正交迁移证明了什么，再顺着表征趋同争论、“压缩即智能”与多步推理的张力，以及视觉物理直觉上的跨模态探针展开记录。
+study_notes:
+  - "主读论文：Plato's Key (Cheng et al., Stanford Hazy Research, 2026.11)"
+  - "延伸线索：表征趋同争论 · 压缩与逻辑深度 · RLVR 边界 · JEPA 与跨模态探针"
+---
+
+<nav class="toc-links" aria-label="文章目录">
+  <a href="#sec-plato">一、Plato's Key</a>
+  <a href="#sec-convergence">二、表征趋同</a>
+  <a href="#sec-compression">三、压缩与展开</a>
+  <a href="#sec-rlvr">四、预训练与后训练</a>
+  <a href="#sec-crossmodal">五、跨模态探针</a>
+  <a href="#sec-next">六、后续验证</a>
+</nav>
+
+<article>
+  <div class="prose">
+    <p>
+      两个独立训练的大语言模型，内部表示之间能直接互通吗？通常的看法是不能。想让它们协作，要么退回到低带宽的文本接口，要么准备配对数据，专门训练一个投影层把两边的激活空间接起来。
+    </p>
+    <p>
+      2026 年 11 月底，Stanford Hazy Research 发布的 <em>Plato's Key</em> 给出了一个反直觉的实验结果：不做梯度更新，只用一个闭式求解的正交旋转矩阵外加一个全局标量缩放，就能让一个冻结的大模型直接读懂另一个大模型的内部隐藏状态，并据此完成事实召回。这篇笔记先梳理这项工作究竟证明了什么，再顺着它引出的两条线索展开——跨模型的表征几何是否真的在趋同，“压缩即智能”如何容纳多步推理——最后记录我们在视觉物理直觉任务上做的一次跨模态探针尝试。
+    </p>
+
+    <h2 id="sec-plato">一、Plato's Key 做了什么</h2>
+    <p>
+      <em>Plato's Key</em>（Cheng 等，2026）把大模型的事实召回建模为一次键值查找。当模型读到主语的最后一个 token 时，前中层会构造出一个隐藏状态，充当查询用的“键”；后续层用这个键从权重中取出答案，也就是“值”。实验只替换这一个隐藏状态，不触碰整条生成路径：利用不到 5000 条共享事实，通过 Orthogonal Procrustes（经 thin SVD 求解）算出正交旋转矩阵，再乘一个全局标量缩放系数，就把供体模型的键写进了接收模型的前向传播。
+    </p>
+    <p>
+      这种做法把讨论从“相关性”推进到了“因果干预”。此前的“柏拉图表征假说”（Platonic Representation Hypothesis，Huh 等，2024）主要依靠 CKA、互为 k 近邻等统计指标，说明不同模型学到的表示越来越相似。但统计上相似不等于功能上可互换；<em>Plato's Key</em> 直接把旋转后的隐藏状态塞进另一个模型里，检验后者能否继续算出正确答案。
+    </p>
+    <p>
+      看具体数字前需要先看基线：直接做跨模型旋转替换，转移准确率的中位数是 <strong>41%</strong>；作为参照，模型把自己的隐藏状态换回自己（self-swap）的准确率是 <strong>55%</strong>。论文的核心发现有三组：
+    </p>
+    <ul>
+      <li><strong>链式可组合性。</strong>把映射串联成 A → B → C，保留了直接做 A → C 映射约 <strong>99%</strong> 的准确率。</li>
+      <li><strong>低秩结构。</strong>每个模型只保留前 256 个主成分时，仍能保住约 <strong>74%</strong> 的性能。</li>
+      <li><strong>暗记忆（Dark Memories）。</strong>作者先筛选出一批接收模型在常规提示下答不出来、但经上下文示例、改写提示或排序测试核验确实存在权重中的事实；把供体模型的旋转表示喂给接收模型后，约 <strong>18%</strong> 的这类样本被答对，而各对照组均不超过 <strong>1.1%</strong>。</li>
+    </ul>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 1 · Plato's Key 的免训练键值替换机制（左）与核心实验指标（右）</h3>
+          <p class="fig-sub">左：仅在主语最后一个 token 处注入闭式正交旋转与全局缩放后的隐藏状态；右：论文报告的基线与三组核心结果</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <div class="fig-split">
+          <svg viewBox="0 0 470 218" aria-label="Plato's Key 闭式正交替换机制示意图">
+            <rect x="8" y="24" width="124" height="94" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="70" y="48" text-anchor="middle" class="svg-label" style="font-weight:700">供体模型 A</text>
+            <text x="70" y="69" text-anchor="middle" class="svg-muted">读取主语末位 token</text>
+            <text x="70" y="88" text-anchor="middle" class="svg-muted">提取查询“键”</text>
+            <text x="70" y="106" text-anchor="middle" class="svg-num" style="fill:var(--accent)">h_donor</text>
+
+            <line x1="132" y1="71" x2="158" y2="71" stroke="var(--accent)" stroke-width="2" />
+            <polygon points="164,71 155,66 155,76" fill="var(--accent)" />
+
+            <rect x="166" y="16" width="138" height="110" rx="4" fill="var(--tint)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="235" y="40" text-anchor="middle" class="svg-label" style="font-weight:700;fill:var(--accent)">闭式刚体映射</text>
+            <text x="235" y="61" text-anchor="middle" class="svg-num">s · R · h</text>
+            <text x="235" y="81" text-anchor="middle" class="svg-muted">Orthogonal Procrustes</text>
+            <text x="235" y="98" text-anchor="middle" class="svg-muted">thin SVD · 全局标量 s</text>
+            <text x="235" y="116" text-anchor="middle" class="svg-muted">&lt; 5,000 事实 · 零梯度</text>
+
+            <line x1="304" y1="71" x2="330" y2="71" stroke="var(--series-teal)" stroke-width="2" />
+            <polygon points="336,71 327,66 327,76" fill="var(--series-teal)" />
+
+            <rect x="338" y="24" width="124" height="94" rx="4" fill="var(--surface)" stroke="var(--series-teal)" stroke-width="1.5" />
+            <text x="400" y="48" text-anchor="middle" class="svg-label" style="font-weight:700">接收模型 B</text>
+            <text x="400" y="69" text-anchor="middle" class="svg-muted">冻结参数前向传播</text>
+            <text x="400" y="88" text-anchor="middle" class="svg-muted">由后续层查出“值”</text>
+            <text x="400" y="106" text-anchor="middle" class="svg-num" style="fill:var(--series-teal)">事实召回输出</text>
+
+            <line x1="8" y1="146" x2="462" y2="146" stroke="var(--border)" />
+
+            <rect x="8" y="160" width="144" height="46" rx="3" fill="var(--surface)" stroke="var(--border)" />
+            <text x="80" y="179" text-anchor="middle" class="svg-muted">链式串联 A → B → C</text>
+            <text x="80" y="197" text-anchor="middle" class="svg-num" style="fill:var(--series-teal)">保留 ~99% 直接精度</text>
+
+            <rect x="163" y="160" width="144" height="46" rx="3" fill="var(--surface)" stroke="var(--border)" />
+            <text x="235" y="179" text-anchor="middle" class="svg-muted">仅留前 256 主成分</text>
+            <text x="235" y="197" text-anchor="middle" class="svg-num" style="fill:var(--accent)">保住 ~74% 转移性能</text>
+
+            <rect x="318" y="160" width="144" height="46" rx="3" fill="var(--surface)" stroke="var(--border)" />
+            <text x="390" y="179" text-anchor="middle" class="svg-muted">暗记忆唤醒率</text>
+            <text x="390" y="197" text-anchor="middle" class="svg-num" style="fill:var(--comparison)">~18% vs 对照 ≤1.1%</text>
+          </svg>
+
+          <svg viewBox="0 0 365 218" aria-label="Plato's Key 核心准确率与保留率对比">
+            <text x="8" y="18" class="svg-label" style="font-weight:700">核心实验指标一览（Cheng 等，2026）</text>
+
+            <text x="132" y="50" text-anchor="end" class="svg-muted">Self-swap 参照</text>
+            <rect x="140" y="39" width="93.5" height="14" rx="3" fill="var(--muted)" />
+            <text x="240" y="50" class="svg-num">55%</text>
+
+            <text x="132" y="82" text-anchor="end" class="svg-label">跨模型转移中位数</text>
+            <rect x="140" y="71" width="69.7" height="14" rx="3" fill="var(--accent)" />
+            <text x="216" y="82" class="svg-num" style="fill:var(--accent)">41%</text>
+
+            <text x="132" y="114" text-anchor="end" class="svg-muted">链式 A→B→C 保留</text>
+            <rect x="140" y="103" width="168.3" height="14" rx="3" fill="var(--series-teal)" />
+            <text x="315" y="114" class="svg-num" style="fill:var(--series-teal)">~99%</text>
+
+            <text x="132" y="146" text-anchor="end" class="svg-muted">前 256 主成分保留</text>
+            <rect x="140" y="135" width="125.8" height="14" rx="3" fill="var(--series-light)" />
+            <text x="272" y="146" class="svg-num">~74%</text>
+
+            <text x="132" y="178" text-anchor="end" class="svg-label">暗记忆恢复率</text>
+            <rect x="140" y="167" width="30.6" height="14" rx="3" fill="var(--comparison)" />
+            <text x="177" y="178" class="svg-num" style="fill:var(--comparison)">~18%（对照 ≤1.1%）</text>
+
+            <line x1="140" y1="198" x2="310" y2="198" stroke="var(--border)" />
+            <text x="140" y="212" class="svg-muted">0%</text>
+            <text x="225" y="212" text-anchor="middle" class="svg-muted">50%</text>
+            <text x="310" y="212" text-anchor="end" class="svg-muted">100%</text>
+          </svg>
+        </div>
+      </div>
+      <div class="fig-caption">
+        适用边界：目前所有干预均限于事实召回任务；41% 跨模型转移与 55% self-swap 之间仍有 14 个百分点的落差。
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      基于暗记忆的结果，作者提出：模型在事实召回上失败，往往源于内部表示或路由没有对准，而非参数中完全缺失这条知识。不过，这项工作的适用范围很清楚——它目前只检验了事实召回。事实知识接近高维查表，是大模型内部几何结构最规整的部分，这些结论能否推广到推理或其他能力，目前还没有证据。
+    </p>
+
+    <h2 id="sec-convergence">二、表征真的在趋同吗</h2>
+    <p>
+      链式映射保留 99% 的准确率，很容易让人得出一个诱人的推论：独立训练的模型共享同一个底层几何空间，彼此之间主要只差一个坐标系旋转。但把这一推论放回近年的表征研究里看，事情并不这么简单。
+    </p>
+    <p>
+      柏拉图表征假说本身在学界仍有明显分歧。Gröger 等人（ICML 2026）指出，CKA 等全局相似性指标会受到模型深度和宽度的系统性干扰——网络越大，原始相似度分数就越容易被抬高。用基于置换的零校准（null-calibration）去掉尺度伪影后，全局趋同基本消失，只有局部邻域的一致性（哪些样本彼此靠近）仍然稳健；他们据此提出“亚里士多德表征假说”（Aristotelian Representation Hypothesis）。后续工作（You 等，2026）进一步把“关系结构”与“度量几何”拆开：模型在局部和全局尺度上确实趋同于相似的关系拓扑（谁和谁相连），但在精确的距离和幅度这类度量几何上并不趋同。
+    </p>
+    <p>
+      这组批评与 <em>Plato's Key</em> 之间存在清晰的张力。正交旋转加统一缩放保持的是刚体度量几何，如果不同模型的度量几何总体上并不趋同，为什么这种变换在 <em>Plato's Key</em> 里行得通？目前至少有三种未经检验的解释：第一，主语最后一个 token 处的事实查询键本身比其他位置更规整；第二，事实召回在功能上主要依赖局部邻域结构，对全局距离误差不敏感；第三，41% 的跨模型转移与 55% 的 self-swap 之间那 14 个百分点的落差，恰好暴露了刚体旋转没能对齐的几何差异。要区分这几种可能，还需要在其他 token 位置和非事实任务上重复类似的干预实验。
+    </p>
+
+    <h2 id="sec-compression">三、从静态压缩到推理展开</h2>
+    <p>
+      即便把视线收回到事实召回这一局部，<em>Plato's Key</em> 呈现的两项观察——前 256 个主成分就能撑起大部分跨模型传递，以及更准的外部“钥匙”能唤醒接收模型权重里已有的暗记忆——仍很容易让人联想到深度学习中常被讨论的一个框架：“压缩即智能”。
+    </p>
+    <p>
+      这一观点脱胎于算法信息论，认为模型能力的关键差异不只在于参数规模或死记硬背的容量，而在于能否舍弃表面的统计噪声、从数据中提炼出紧凑的低维结构。<em>Plato's Key</em> 与这一视角在静态知识上是相容的：不同模型提炼出的事实查询键高度低秩且能在一定程度上互相转换，同时强模型与弱模型之间的部分差距，似乎不只是“谁记住了更多”，也在于前向传播时构造出的查询表示有多精准。
+    </p>
+    <p>
+      当然，“压缩即智能”能否完整刻画大语言模型的能力，学界并无共识。它在静态事实记忆上很有解释力，但一碰到数学证明、复杂编程这类多步推理任务，框架本身就出现了缺口：经典意义上的压缩是静态的，而推理是动态展开的计算过程。如果只把智能理解成“把数据压成紧凑表征”，推理应当放在哪里？
+    </p>
+    <p>
+      计算理论里的“逻辑深度”（Logical Depth，Bennett）提供了一个可以借用的视角：一个对象的复杂性不只看描述它所需的最短长度，还看从这份描述出发把它计算出来所需的步骤。借用这一思路，我们可以提出一个工作猜想——把表征与推理看作同一件事在空间与时间两个维度上的分工：
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="excerpt-grid two-col">
+      <div class="excerpt-card accent">
+        <div>
+          <div class="excerpt-head"><span>压缩对应空间维度</span><span class="badge accent">工作猜想</span></div>
+          <p class="excerpt-body">决定模型把规律抽象得多干净、坐标系建得多规整。</p>
+        </div>
+        <div class="excerpt-foot">静态表征结构 · 低维坐标系</div>
+      </div>
+      <div class="excerpt-card teal">
+        <div>
+          <div class="excerpt-head"><span>推理对应时间维度</span><span class="badge teal">工作猜想</span></div>
+          <p class="excerpt-body">决定当单次前向传播的深度不足以一步查表得到答案时，模型能否在这个坐标系里逐步展开、搜索与验证。</p>
+        </div>
+        <div class="excerpt-foot">动态展开计算 · 搜索与验证</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      按照这一猜想，两者应当彼此耦合：压缩得越彻底，泛化往往越强，代价是失去一步查表的便利，必须在推理期花计算把规律展开；反过来，表征越贴近问题的低维结构，推理时绕的弯路大概就越少。需要说明的是，这套时空对偶目前只是一种组织思路的概念框架，并没有直接的实验验证。
+    </p>
+
+    <h2 id="sec-rlvr">四、预训练、后训练与一个悬而未决的争议</h2>
+    <p>
+      沿着“静态表征”与“动态展开”的区分观察当前大模型的训练流程，一个自然的猜想是：底层表征主要由预训练塑造，而后训练主要学习如何在既有表征空间里搜索和展开。支撑这一猜想的直觉在于监督信号的信息密度差异——预训练在海量语料上做 next-token prediction，每个 token 都提供梯度；以可验证结果奖励为主的后训练（RLVR，例如 DeepSeek-R1-Zero）反馈极其稀疏，模型生成数千个 token，往往只换来一个“对”或“错”。从这一视角看，R1 在强化学习中自然出现的回溯、验证、换思路等行为，可以理解为模型发现当单步前向算不出答案时，把中间步骤展开成 token 更有机会拿到奖励。
+    </p>
+    <p>
+      但“后训练只是在既定地图上找路、无法突破基座上限”这一推论，目前在学界存在正面交锋，远未定论。
+    </p>
+  </div>
+
+  <div class="wide">
+    <div class="excerpt-grid">
+      <div class="excerpt-card warn">
+        <div>
+          <div class="excerpt-head"><span>支持上限受限</span><span class="badge warn">Yue 等，2025</span></div>
+          <p class="excerpt-body">在数学、代码和视觉推理任务上做大规模 <code>pass@k</code> 评测，发现交叉现象：RLVR 在小 <code>k</code>（如 <code>pass@1</code>）明显领先，但当 <code>k</code> 增大到几十、几百时，基座模型反而追平甚至反超。</p>
+        </div>
+        <div class="excerpt-foot">认为标准 RLVR 主要提高分布内采样效率、收窄探索范围</div>
+      </div>
+      <div class="excerpt-card teal">
+        <div>
+          <div class="excerpt-head"><span>主张能够拓展边界</span><span class="badge teal">ProRL · Liu 等，2025</span></div>
+          <p class="excerpt-body">认为上述瓶颈源于训练时间不够长和熵坍缩。通过更严格的 KL 控制、周期性参考策略重置和更丰富的任务集合，延长强化学习后可在基座 <code>pass@k</code> 恒为 0 的任务上取得高成功率。</p>
+        </div>
+        <div class="excerpt-foot">主张充分训练下的 RL 能突破基座既有能力边界</div>
+      </div>
+      <div class="excerpt-card accent">
+        <div>
+          <div class="excerpt-head"><span>对评测指标的质疑</span><span class="badge accent">CoT-Pass@K 相关工作</span></div>
+          <p class="excerpt-body">传统 <code>pass@k</code> 会给“推理过程有误、最终答案碰巧正确”的样本记分，因此单看 <code>pass@k</code> 交叉未必能准确衡量真实的推理边界。</p>
+        </div>
+        <div class="excerpt-foot">提示单纯的最终答案采样曲线存在测量盲区</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      因此，预训练锁死表征上限、后训练只学搜索，目前只能作为与部分实验相容的猜想，而不能当作既成事实。
+    </p>
+    <p>
+      如果再往前推一步，压缩与展开之间未必是单向关系。AlphaZero 提供了一个明确的先例：蒙特卡洛树搜索（MCTS）扮演动态搜索，神经网络扮演静态先验；每轮 MCTS 搜出的高质量走法被蒸馏回网络，网络直觉变强后，下一轮搜索就能在更深处展开。可以猜想，大语言模型也可能走上类似的自举闭环——预训练形成初始表征，后训练花推理算力搜出有效路径，再把走通的轨迹回流到下一轮训练中重新压缩，把原本需要展开很多步的模式固化成更直接的直觉，把推理预算留给更高层的抽象问题。这一闭环在大语言模型上究竟能走多远、是否真的带来底层表征的改进，同样有待系统验证。
+    </p>
+
+    <h2 id="sec-crossmodal">五、延伸到跨模态：物理直觉里的“锁”与“钥匙”</h2>
+    <p>
+      前面的讨论都停留在文本模型里。一旦走出语言、走向对物理世界的建模，表征与调用的分离问题会以另一种形式出现。
+    </p>
+    <p>
+      关于机器如何建立物理世界模型，当前存在一条明显的路线分歧。以自回归原生多模态为代表的一方，把不同模态统一成离散 token，用同一个 Transformer 和交叉熵损失训练，形式统一，也便于把感知和思维链推理放进同一个框架。以 Yann LeCun 的 JEPA 为代表的另一方则认为，纯语言已经丢掉了大量连续的物理细节，而在像素或离散视觉 token 表面做自回归预测，又迫使模型把大量容量消耗在树叶抖动、水面反光这类物理上不可预测的随机噪声上；JEPA 因此选择只在抽象潜空间里预测目标表示，主动丢弃表面噪声，代价是要处理表征坍缩，输出也不易直接读取。两条路线各有利弊，现有证据不足以裁决谁会胜出。
+    </p>
+    <p>
+      不过，这场争论恰好可以把 <em>Plato's Key</em> 的思路嫁接过来，提出一个具体的跨模态探针问题：当多模态大模型在物理常识题上答错时，究竟是它内部根本没有压缩进相应的物理规律（缺锁），还是视觉前端噪声太大、没能构造出对准它的查询向量（缺钥匙）？这里需要先把前提说清：“锁”与“钥匙”的二分法原本来自事实查找，它是否适用于视觉物理推理，本身就是未经检验的假设。
+    </p>
+    <p>
+      带着这个问题，我们在静态物理直觉任务 Falling Tower（看图判断积木塔会不会倒）上做了一次小型探索，尝试把纯视觉自监督模型 DINOv2 的表示零训练地正交旋转进 Qwen2.5-VL。结果分成两半：
+    </p>
+    <ul>
+      <li>跨模型正交旋转没有带来净收益，对齐残差也很高；</li>
+      <li>意外的是，对 Qwen2.5-VL 自己第 16 层隐藏状态训练一个冻结权重的线性探针，稳定性判断的准确率达到 <strong>84.4%</strong>，与 DINOv2 的 <strong>83.8%</strong> 基本持平；而 Qwen2.5-VL 单步零样本直接输出 Yes/No 的准确率只有 <strong>52.6%</strong>。</li>
+    </ul>
+  </div>
+
+  <div class="wide">
+    <div class="fig-card panel">
+      <div class="fig-header">
+        <div>
+          <h3 class="fig-title">图 2 · Falling Tower 初始跨模态探针：内部线性可读性与单步零样本输出的落差</h3>
+          <p class="fig-sub">静态积木塔稳定性判断准确率；跨模型正交旋转未带来净收益，但内部探针与直答之间存在 31.8 个百分点差距</p>
+        </div>
+      </div>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 760 154" aria-label="Falling Tower 初始探针准确率对比">
+          <line x1="450" y1="18" x2="450" y2="124" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+          <text x="450" y="139" text-anchor="middle" class="svg-muted">50% 随机基线</text>
+          <line x1="650" y1="18" x2="650" y2="124" stroke="var(--border)" />
+          <text x="650" y="139" text-anchor="middle" class="svg-muted">100%</text>
+
+          <text x="236" y="42" text-anchor="end" class="svg-label" style="font-weight:600">Qwen2.5-VL 第 16 层线性探针</text>
+          <rect x="250" y="28" width="337.6" height="18" rx="3" fill="var(--accent)" />
+          <text x="596" y="42" class="svg-num" style="fill:var(--accent)">84.4%</text>
+
+          <text x="236" y="76" text-anchor="end" class="svg-label">DINOv2 线性探针</text>
+          <rect x="250" y="62" width="335.2" height="18" rx="3" fill="var(--series-teal)" />
+          <text x="594" y="76" class="svg-num" style="fill:var(--series-teal)">83.8%</text>
+
+          <text x="236" y="110" text-anchor="end" class="svg-label">Qwen2.5-VL 单步零样本 Yes/No</text>
+          <rect x="250" y="96" width="210.4" height="18" rx="3" fill="var(--comparison)" />
+          <text x="469" y="110" class="svg-num" style="fill:var(--comparison)">52.6%</text>
+        </svg>
+      </div>
+      <div class="fig-caption">
+        线性探针仅代表相关性读出，而非因果干预；在得出“存而未用”结论前，仍需排除合成数据捷径与提示词/标签偏置。
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>
+      对这组数字必须保持克制。首先，线性探针是相关性读出，不是因果干预——第 16 层里存在可被线性读出的稳定性线索，并不证明模型在前向计算中真正使用了它。其次，在得出“信息已存好、只是单步没读出来”的解释之前，至少还有两类竞争解释尚未排除：探针可能捕捉到了合成数据集里的表面捷径，而提示词格式或 Yes/No 标签偏置也可能压低了零样本准确率。最后，一次小规模静态任务上的试水，远不足以裁决世界模型路线之争。
+    </p>
+    <p>
+      但即便加上这些限定，84.4% 与 52.6% 之间的落差依然把讨论拉回了这篇文章的主轴：把规律编码进内部表征，和在推理时把它准确读出来、展开用好，很可能是两件需要分开考察的事。
+    </p>
+
+    <h2 id="sec-next">六、接下来值得做的验证</h2>
+    <p>
+      要检验上面这组落差究竟是“存而未用”的真实信号，还是探针与评测的人为产物，接下来最直接的几步验证如下：
+    </p>
+    <ol class="step-list">
+      <li><span class="step-num">CHECK 01</span><strong>加入思维链展开</strong>，观察推理期展开计算能否缩小 84.4% 与 52.6% 之间的差距。</li>
+      <li><span class="step-num">CHECK 02</span><strong>补齐对照实验</strong>，包括打乱标签的探针、不同网络层的探针，以及变换提示格式与核验类别平衡的零样本评测，以排除表面捷径与标签偏置。</li>
+      <li><span class="step-num">CHECK 03</span><strong>迁移到真实照片</strong>，检验结论是否依赖合成积木场景。</li>
+      <li><span class="step-num">CHECK 04</span><strong>替换供体模型</strong>，用真正的视频潜空间世界模型（如 V-JEPA 2）替代静态图像模型 DINOv2，重新测试跨模型对齐与干预。</li>
+    </ol>
+    <p>
+      如果做完这些对照后，内部可线性读出的物理线索与单步零样本输出之间的鸿沟依然稳健存在，那么在跨模态物理推理中区分“压缩进去”与“调用出来”就有了更扎实的落点；如果鸿沟在对照下消失，这次小插曲也就只是探针带来的假象。
+    </p>
+
+    <div class="series-link">
+      <div>
+        <span class="label">后续实验记录 · FOLLOW-UP EXPERIMENT</span>
+        <strong>跨模态线性注入能唤醒多模态大模型的“物理暗记忆”吗？</strong>
+      </div>
+      <a href="{{ '/2026/11/27/cross-modal-physical-memory.html' | relative_url }}">阅读三轮验证报告 ↗</a>
+    </div>
+  </div>
+</article>

@@ -22,7 +22,7 @@ title: Blog
       </div>
       {% if post.preview_chart %}
       <figure class="preview-chart panel">
-        <figcaption>Compression ranking <i>W</i></figcaption>
+        <figcaption>{% if post.preview_chart_title %}{{ post.preview_chart_title }}{% else %}Compression ranking <i>W</i>{% endif %}</figcaption>
         {% for row in post.preview_chart %}
         <div class="chart-series">
           <div><span>{{ row.label }}</span><strong>{{ row.value }}%</strong></div>
