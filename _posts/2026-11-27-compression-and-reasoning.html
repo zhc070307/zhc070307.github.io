@@ -1,0 +1,195 @@
+---
+layout: article
+title: "压缩、推理展开与世界模型：关于“压缩即智能”的几条工作笔记"
+date: 2026-11-27 12:00:00 +0800
+hidden: true
+lang: zh-CN
+topic: 表征与推理
+subject: "Working Notes · 表征与推理"
+other_lang: en
+translation: /2026/11/27/compression-and-reasoning-en.html
+translation_label: English version
+deck: >-
+  整理“压缩即智能”框架下已确立的信息论与计算复杂度结果，并沿着三个边界展开工作猜想：静态压缩与多步推理展开的张力、预训练与 RLVR 后训练的能力边界争议及自举闭环，以及物理世界模型中表面 token 预测与潜空间预测的分歧。
+---
+
+<details class="toc">
+  <summary>目录</summary>
+  <ul>
+    <li><a href="#sec-static">1. 静态压缩与预测等价：已有工作证明了什么</a></li>
+    <li><a href="#sec-depth">2. 静态压缩与多步推理的张力：逻辑深度与串行计算</a></li>
+    <li><a href="#sec-rlvr">3. 预训练、RLVR 后训练与自举闭环</a>
+      <ul>
+        <li><a href="#sec-rlvr-boundary">3.1 RLVR 是否扩展基座能力边界</a></li>
+        <li><a href="#sec-bootstrap">3.2 展开—再压缩的自举闭环与退化风险</a></li>
+      </ul>
+    </li>
+    <li><a href="#sec-world-models">4. 延伸到世界模型：预测表面 Token 还是潜空间状态</a></li>
+    <li><a href="#sec-refs">References</a></li>
+  </ul>
+</details>
+
+<article>
+  <div class="prose">
+    <p>
+      把统计学习理解为数据压缩是一条历史很长的理论线索，可追溯至 Solomonoff 归纳推理（<a class="cite" href="#ref-1">Solomonoff, 1964</a>）、最小描述长度原则（MDL；<a class="cite" href="#ref-2">Rissanen, 1978</a>）与 Hutter 奖（<a class="cite" href="#ref-3">Hutter, 2006</a>）。随着大语言模型在无监督下一个词预测上展现出跨任务泛化，这一视角再次成为理解表征与智能的常用框架：预测分布越准确，等价的无损编码长度就越短（<a class="cite" href="#ref-4">Delétang et al., 2024</a>；<a class="cite" href="#ref-5">Huang et al., 2024</a>）。
+    </p>
+    <p>
+      本文不复述某篇单一论文，而是梳理我在“压缩即智能”这一框架下持续思考的三处边界：（1）静态压缩如何容纳动态的多步推理；（2）预训练与以可验证结果奖励为主的后训练（RLVR）之间的分工及自举闭环；（3）从语言转向物理世界建模时，预测对象应取表面 token 还是抽象潜变量。文中对已有定理与实验结果均注明文献来源和适用范围；超出既有证据的统一表述均明确标作工作猜想或未决问题。
+    </p>
+
+    <h2 id="sec-static">1. 静态压缩与预测等价：已有工作证明了什么</h2>
+    <p>
+      在香农信息论下，自回归概率建模与无损数据压缩具有严格的数学等价性。给定序列 $x_{1:T} = (x_1, \dots, x_T)$ 与参数化自回归模型 $p_\theta(x_{1:T}) = \prod_{t=1}^T p_\theta(x_t \mid x_{\lt t})$，配合算术编码（arithmetic coding）可将序列无损编码为期望长度满足下式的比特串：
+    </p>
+    $$L_\theta(x_{1:T}) = -\sum_{t=1}^T \log_2 p_\theta(x_t \mid x_{\lt t}) + O(1).$$
+    <p>
+      因此，最小化预训练交叉熵损失在数学上等价于最小化训练分布上的期望编码长度（<a class="cite" href="#ref-4">Delétang et al., 2024</a>）。如果计入模型本身的参数描述开销，总体压缩效果受 MDL 式的“模型复杂度 + 残差编码长度”共同约束。
+    </p>
+    <p>
+      近年的实证与理论工作从三个互补角度推进了这一联系：
+    </p>
+    <ul>
+      <li><strong>通用预测器即通用压缩器</strong>：<a class="cite" href="#ref-4">Delétang et al. (2024)</a> 将冻结的大语言模型直接接上算术编码器，在不计模型权重本身存储开销时，Chinchilla 70B 在 ImageNet 图像块（压缩率 $43.4\%$）与 LibriSpeech 音频（$16.4\%$）上的无损压缩率优于 PNG（$58.5\%$）与 FLAC（$30.3\%$）等专用算法；计入参数开销后，模型规模与待压缩数据量之间呈现清晰的权衡。</li>
+      <li><strong>压缩率与下游基准的经验相关性</strong>：<a class="cite" href="#ref-5">Huang et al. (2024)</a> 在 31 个开源大语言模型与 12 项涵盖知识、常识、编程与数学的基准上评测，发现模型在外部语料上的无损压缩效率（每字符比特数）与下游综合基准得分之间呈近似线性相关。</li>
+      <li><strong>低维结构与闭环率失真</strong>：在表征学习一侧，<a class="cite" href="#ref-6">Ma et al. (2022)</a> 提出以简约性（parsimony，通过率失真或编码率缩减将高维数据压缩到低维结构化流形）与自洽性（self-consistency，通过闭环自编码持续校准内部表征）作为智能涌现的两条基本原则。</li>
+    </ul>
+    <p>
+      需要明确这组结果的边界：预测等价与基准相关性说明“压缩效率高”是当前大语言模型综合能力的强预测指标，但<strong>并未证明静态压缩足以刻画智能的全部</strong>。交叉熵衡量的是分布上的平均编码长度，并不直接回答两个关键问题：第一，从紧凑表征出发推出某个具体结论需要多少步推理计算；第二，表征里压缩进去的规律在推理期是否总能被模型准确读出和执行。
+    </p>
+
+    <h2 id="sec-depth">2. 静态压缩与多步推理的张力：逻辑深度与串行计算</h2>
+    <p>
+      经典算法信息论中，柯尔莫哥洛夫复杂度 $K(x)$ 定义为生成对象 $x$ 的最短程序长度，度量的是<strong>静态描述长度</strong>。但两类完全不同的对象可以拥有同样短的描述，例如全零串与经过大量迭代演化得到的复杂物理或数学结构；反之，完全随机的噪声串 $K(x)$ 很高，却不包含任何有价值的规律。
+    </p>
+    <p>
+      <a class="cite" href="#ref-7">Bennett (1988)</a> 提出的<strong>逻辑深度（Logical Depth）</strong>补上了计算时间这一维度：对象 $x$ 在显著性水平 $s$ 下的逻辑深度 $D_s(x)$，定义为通用图灵机从所有长度不超过 $K(x) + s$ 的近最短程序出发计算并输出 $x$ 所需的最少时间步数。直观地说，简单规则（低 $K$、低深度）和纯随机串（高 $K$、低深度）都是浅的；真正需要演绎或演化才能产生的结构往往描述不长、但展开耗时极高。Bennett 进一步证明了慢增长定律（slow-growth law）：任何确定性快速计算都不可能从浅对象直接跳出深对象。
+    </p>
+    <p>
+      这一区分在 Transformer 的形式复杂度分析中已有严格定理对应，而不仅是类比：
+    </p>
+    <ul>
+      <li><strong>单步前向传播的深度上限</strong>：不含中间推理步骤的常数深度、有限精度自回归 Transformer，其可计算函数类被限制在并行电路复杂度类 $\mathsf{TC}^0$ 之内（<a class="cite" href="#ref-8">Merrill &amp; Sabharwal, 2024</a>；<a class="cite" href="#ref-9">Feng et al., 2023</a>；<a class="cite" href="#ref-10">Li et al., 2024</a>）。因此，在标准复杂度假设（$\mathsf{TC}^0 \neq \mathsf{NC}^1$）下，常数深度模型无法仅靠单次前向传播解决通用算术求值、图可达性或动态规划等固有串行问题。</li>
+      <li><strong>思维链（CoT）扩展串行计算能力</strong>：<a class="cite" href="#ref-10">Li et al. (2024)</a> 证明，允许生成 $T$ 步中间 CoT token 后，具有 $O(\log n)$ 隐藏维度的常数深度 Transformer 可以模拟任意规模为 $T$ 的布尔电路；<a class="cite" href="#ref-8">Merrill &amp; Sabharwal (2024)</a> 进一步给出按步数分级的刻画——对数步数仅带来轻微扩展，线性步数可识别所有正则语言，而多项式步数恰好覆盖多项式时间复杂度类 $\mathsf{P}$。<a class="cite" href="#ref-9">Feng et al. (2023)</a> 也在算术求值与动态规划问题上构造了对应的正反界。</li>
+    </ul>
+    <p>
+      把逻辑深度与 Transformer 复杂度定理放在一起，可以提出一个<strong>工作猜想（概念框架，尚非经实验确证的定律）</strong>：把表征压缩与推理展开看作空间与时间两个维度上的分工：
+    </p>
+    <ul>
+      <li><strong>压缩（空间维度）</strong>：决定模型以多紧凑、多贴近真实结构的参数与隐藏几何存储规律。</li>
+      <li><strong>推理（时间维度）</strong>：决定当目标答案的逻辑深度超出单次前向传播的固定深度上限时，模型能否通过逐步展开中间状态（文本 token 或隐状态循环）完成串行演绎、搜索与校验。</li>
+    </ul>
+    <p>
+      按这一框架推演，压缩得越彻底、越摆脱查表式记忆，就越需要在推理期付出展开计算的代价；反过来，底层表征越贴近问题的低维结构，搜索时走弯路的概率可能越低。不过需要强调：上述复杂度定理刻画的是最坏情况下的表达能力上下界，而“实际训练出的模型里表征更紧凑是否必然减少测试时搜索步数”目前只是待检验的经验假设，并非已证实的规律。
+    </p>
+
+    <h2 id="sec-rlvr">3. 预训练、RLVR 后训练与自举闭环</h2>
+    <p>
+      如果把“表征压缩”与“动态展开”映射到现代大语言模型的训练流程，一个自然的猜测是：预训练主要负责塑造底层表征，而后训练主要学习如何在既有表征上展开搜索。这一猜测的直觉来自监督信号的信息密度差异——预训练在海量语料上执行 next-token prediction，每个 token 均产生稠密交叉熵梯度；而在以可验证结果奖励为主的强化学习（RLVR，例如 DeepSeek-R1-Zero；<a class="cite" href="#ref-11">DeepSeek-AI, 2025</a>）中，模型生成数千个推理 token 往往只换来一个二值对错奖励，单个轨迹的监督比特数极低。
+    </p>
+
+    <h3 id="sec-rlvr-boundary">3.1 RLVR 是否扩展基座能力边界</h3>
+    <p>
+      然而，“后训练只是在基座既有地图上找路、无法突破基座上限”这一推论目前在实证文献中存在正面分歧，不能当作既成事实：
+    </p>
+
+    <div class="table-wrap">
+      <div class="table-caption"><strong>表 1</strong> · 关于 RLVR 是否扩展基座模型推理边界的三组代表性实证观点对比。</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>研究工作</th>
+            <th>核心评测方式</th>
+            <th>主要观察</th>
+            <th>对“边界是否扩展”的立场</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><a class="cite" href="#ref-12">Yue et al. (2025)</a></td>
+            <td>数学、代码与视觉推理上的大 $k$ 采样 $\text{pass}@k$</td>
+            <td>RLVR 在小 $k$（如 $\text{pass}@1$）显著领先，但 $k$ 增大到数十至数百时基座模型追平甚至反超；蒸馏可引入新模式，标准 RLVR 倾向收窄探索多样性。</td>
+            <td>标准 RLVR 主要提升已有正确路径的采样效率，未明显突破基座分布支撑集。</td>
+          </tr>
+          <tr>
+            <td><a class="cite" href="#ref-13">Liu et al. (2025)</a> (ProRL)</td>
+            <td>严格 KL 控制、周期性参考策略重置与多任务长时间 RL</td>
+            <td>将上述上限归因于训练步数过短与熵坍缩；在扩展训练步数与任务覆盖后，ProRL 在基座模型 $\text{pass}@k = 0$ 的多类任务上取得高成功率。</td>
+            <td>充分且正则化的长时间 RL 可以发现基座大采样也触达不到的新解空间。</td>
+          </tr>
+          <tr>
+            <td><a class="cite" href="#ref-14">Zheng et al. (2025)</a> (CoT-Pass@K)</td>
+            <td>同时校验最终答案与中间推理链正确性的 <code>CoT-Pass@K</code></td>
+            <td>指出传统 $\text{pass}@k$ 会给“推理错误但末答碰巧正确”的样本计分；改用 <code>CoT-Pass@K</code> 后，RLVR 在各采样预算下均优于基座。但后续多语种审计（<a class="cite" href="#ref-15">arXiv:2609.32622, 2026</a>）亦提醒 LLM 裁判本身存在评估噪声。</td>
+            <td>仅凭终答 $\text{pass}@k$ 交叉不足以断言基座与 RL 模型具有相同真实推理边界。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      综合这三组工作，更稳妥的判断是：在短周期、易发生熵坍缩的 RLVR 训练下，模型确实经常主要表现为采样分布锐化；但在更长周期、保持探索熵的训练机制下，强化学习能否以及在多大程度上重组出基座从未有效组合过的推理策略，仍是活跃的实证研究问题。
+    </p>
+
+    <h3 id="sec-bootstrap">3.2 展开—再压缩的自举闭环与退化风险</h3>
+    <p>
+      即便把静态表征与动态展开分开考察，两者在训练迭代中也并非单向关系。把测试时搜索产出的高质量轨迹重新蒸馏回参数，形成“压缩 $\to$ 展开 $\to$ 再压缩”的自举闭环，在机器学习中早有清晰先例：
+    </p>
+    <ul>
+      <li><strong>博弈与通用搜索</strong>：Expert Iteration（<a class="cite" href="#ref-16">Anthony et al., 2017</a>）与 AlphaZero（<a class="cite" href="#ref-17">Silver et al., 2018</a>）交替运行神经先验网络（静态直觉）与蒙特卡洛树搜索（动态展开），每一轮将搜索改进后的策略与价值评估蒸馏回网络参数，使下一轮搜索能从更高的起点向更深处展开。</li>
+      <li><strong>语言模型中的自训练与思维链内化</strong>：STaR（<a class="cite" href="#ref-18">Zelikman et al., 2022</a>）与 ReST（<a class="cite" href="#ref-19">Gulcehre et al., 2023</a>）通过生成—验证过滤—监督微调的循环提升推理能力；<a class="cite" href="#ref-20">Deng et al. (2024)</a> 进一步展示了逐步移除显式中间 token、将多步 CoT 压缩回隐层前向计算（Implicit CoT）的可行性，但同时也观察到移除过快或任务深度过高时性能下降。</li>
+    </ul>
+    <p>
+      这说明“推理轨迹回流预训练或中期训练（mid-training）”在机制上并非凭空设想，而是沿着上述谱系的规模化延续。但该闭环同时受两类已知约束制约：第一，若回流数据缺乏可靠的外部验证器过滤，递归使用合成数据会导致分布尾部信息丢失乃至模型坍缩（<a class="cite" href="#ref-21">Shumailov et al., 2024</a>）；第二，受第 2 节所述的固定深度电路限制，并非所有高逻辑深度问题都能被无损压缩为单步前向直觉，因此自举闭环究竟能将推理预算释放到哪一层抽象，仍需按任务复杂度实证检验。
+    </p>
+
+    <h2 id="sec-world-models">4. 延伸到世界模型：预测表面 Token 还是潜空间状态</h2>
+    <p>
+      把“压缩即智能”从纯文本推向物理世界建模时，核心分歧会落在<strong>到底应该压缩和预测什么</strong>。当前主要有两条技术路线：
+    </p>
+    <ul>
+      <li><strong>原生多模态自回归预测</strong>：将图像、视频与文本统一离散化为 token 序列（或连续视觉 patch 接入自回归语言主干），在统一 Transformer 上最小化交叉熵。其工程优势在于交叉熵目标没有表征坍缩风险、规模扩展稳定，且视觉感知与语言思维链天然共享同一权重和接口。反对者指出，像素或底层离散视觉 token 中混杂着大量物理上不可预测的高频随机细节（如树叶晃动、水面反光与纹理噪声），要求模型逐 token 还原这些表面信息会分散表征容量（<a class="cite" href="#ref-22">LeCun, 2022</a>）。</li>
+      <li><strong>联合嵌入预测架构（JEPA）</strong>：<a class="cite" href="#ref-22">LeCun (2022)</a> 主张放弃像素级生成，只在抽象潜空间中由上下文编码器预测目标编码器（经 stop-gradient 与 EMA 更新）的表示，从而允许编码器主动丢弃与物理因果无关的表面噪声。该路线已在静态图像（I-JEPA；<a class="cite" href="#ref-23">Assran et al., 2023</a>）与大规模视频（V-JEPA 2；<a class="cite" href="#ref-24">Assran et al., 2025</a>）上实现；V-JEPA 2 在互联网视频预训练底座上仅用少量机器人交互数据即可微调出动作条件规划模型 V-JEPA 2-AC。其代价则是需要专门机制防止表征坍缩，且潜空间预测结果不像文本或像素那样可直接读取和调试，仍需外接规划器或读出头。</li>
+    </ul>
+    <p>
+      从现有基准看，两条路线均远未解决通用的直觉物理建模。在考察物体恒存性、不变性、时空连续性与实体性的复杂合成基准 IntPhys 2（<a class="cite" href="#ref-25">Bordes et al., 2025</a>）上，人类接近满分，而绝大多数视频预测与多模态模型在引入移动视角和复杂背景后跌至接近随机水平（$50\%$）；V-JEPA 2 在受测预测模型中表现最高，整体准确率也仅约 $57.5\%$。另一项覆盖多种视频预训练范式的冻结特征探针研究（<a class="cite" href="#ref-26">Punzo et al., 2026</a>）同样发现，探针表现随数据集与读出结构变化显著，不存在在所有直觉物理评测上一致领先的单一模型家族。
+    </p>
+    <p>
+      这些结果把一个宏大争论收束为一个更具体、可检验的经验问题：当多模态大模型在物理稳定性等具体任务上表现不佳时，瓶颈究竟在于视觉表征没有压缩进所需的几何线索，还是在于内部已经存在可线性解码的线索、却无法稳定转化为零样本输出？我们在另一篇独立的实证报告中，围绕 Falling Tower 任务用三轮受控实验检验了这一具体边界。
+    </p>
+
+    <p class="companion-note">
+      相关实证报告：<a href="{{ '/2026/11/27/cross-modal-physical-memory.html' | relative_url }}">跨模态线性注入能唤醒多模态大模型的“物理暗记忆”吗？</a>
+    </p>
+
+    <h2 id="sec-refs">References</h2>
+    <ol class="references">
+      <li id="ref-1">Solomonoff, R. J. (1964). A formal theory of inductive inference. Part I &amp; Part II. <em>Information and Control</em>, 7(1–2), 1–22, 224–254.</li>
+      <li id="ref-2">Rissanen, J. (1978). Modeling by shortest data description. <em>Automatica</em>, 14(5), 465–471.</li>
+      <li id="ref-3">Hutter, M. (2006). The Hutter Prize for Compressing Human Knowledge. <a href="http://prize.hutter1.net/">prize.hutter1.net</a>.</li>
+      <li id="ref-4">Delétang, G., Ruoss, A., Duquenne, P.-A., Catt, E., Genewein, T., Mattern, C., Grau-Moya, J., Wenliang, L. K., Aitchison, M., Orseau, L., Hutter, M., &amp; Veness, J. (2024). Language Modeling Is Compression. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2309.10668">arXiv:2309.10668</a>.</li>
+      <li id="ref-5">Huang, Y., Zhang, J., Shan, Z., &amp; He, J. (2024). Compression Represents Intelligence Linearly. <em>COLM 2024</em>. <a href="https://arxiv.org/abs/2404.09937">arXiv:2404.09937</a>.</li>
+      <li id="ref-6">Ma, Y., Tsao, D., &amp; Shum, H.-Y. (2022). On the Principles of Parsimony and Self-Consistency for the Emergence of Intelligence. <em>Frontiers of Information Technology &amp; Electronic Engineering</em>. <a href="https://arxiv.org/abs/2207.04630">arXiv:2207.04630</a>.</li>
+      <li id="ref-7">Bennett, C. H. (1988). Logical Depth and Physical Complexity. In R. Herken (Ed.), <em>The Universal Turing Machine: A Half-Century Survey</em>, pp. 227–257. Oxford University Press.</li>
+      <li id="ref-8">Merrill, W., &amp; Sabharwal, A. (2024). The Expressive Power of Transformers with Chain of Thought. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2310.07923">arXiv:2310.07923</a>.</li>
+      <li id="ref-9">Feng, G., Zhang, B., Gu, Y., Ye, H., He, D., &amp; Wang, L. (2023). Towards Revealing the Mystery behind Chain of Thought: A Theoretical Perspective. <em>NeurIPS 2023</em>. <a href="https://arxiv.org/abs/2305.15408">arXiv:2305.15408</a>.</li>
+      <li id="ref-10">Li, Z., Liu, H., Zhou, D., &amp; Ma, T. (2024). Chain of Thought Empowers Transformers to Solve Inherently Serial Problems. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2402.12875">arXiv:2402.12875</a>.</li>
+      <li id="ref-11">DeepSeek-AI (2025). DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. <a href="https://arxiv.org/abs/2501.12948">arXiv:2501.12948</a>.</li>
+      <li id="ref-12">Yue, Y., Chen, Z., Lu, R., Zhao, A., Wang, Z., Song, S., &amp; Huang, G. (2025). Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model? <em>NeurIPS 2025</em>. <a href="https://arxiv.org/abs/2504.13837">arXiv:2504.13837</a>.</li>
+      <li id="ref-13">Liu, M., Diao, S., Lu, X., Hu, J., Dong, X., Choi, Y., Kautz, J., &amp; Dong, Y. (2025). ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models. <a href="https://arxiv.org/abs/2505.24864">arXiv:2505.24864</a>.</li>
+      <li id="ref-14">Zheng, S., et al. (2025). Reinforcement Learning with Verifiable Rewards Implicitly Incentivizes Correct Reasoning in Base LLMs. <a href="https://arxiv.org/abs/2506.14245">arXiv:2506.14245</a>.</li>
+      <li id="ref-15">Does CoT-Pass@k Really Check the CoT? A Multilingual Mathematical Audit (2026). <a href="https://arxiv.org/abs/2609.32622">arXiv:2609.32622</a>.</li>
+      <li id="ref-16">Anthony, T., Tian, Z., &amp; Barber, D. (2017). Thinking Fast and Slow with Deep Learning and Tree Search. <em>NeurIPS 2017</em>. <a href="https://arxiv.org/abs/1705.08439">arXiv:1705.08439</a>.</li>
+      <li id="ref-17">Silver, D., Hubert, T., Schrittwieser, J., Antonoglou, I., Lai, M., Guez, A., Lanctot, M., Sifre, L., Kumaran, D., Graepel, T., Lillicrap, T., Simonyan, K., &amp; Hassabis, D. (2018). A general reinforcement learning algorithm that masters chess, shogi, and Go through self-play. <em>Science</em>, 362(6419), 1140–1144.</li>
+      <li id="ref-18">Zelikman, E., Wu, Y., Mu, J., &amp; Goodman, N. D. (2022). STaR: Bootstrapping Reasoning With Reasoning. <em>NeurIPS 2022</em>. <a href="https://arxiv.org/abs/2203.14465">arXiv:2203.14465</a>.</li>
+      <li id="ref-19">Gulcehre, C., Paine, T. L., Srinivasan, S., Konyushkova, K., Weerts, L., Sharma, A., Siddhant, A., Ahern, A., Wang, M., Gu, C., Macherey, W., Doucet, A., Firat, O., &amp; de Freitas, N. (2023). Reinforced Self-Training (ReST) for Language Modeling. <a href="https://arxiv.org/abs/2308.08998">arXiv:2308.08998</a>.</li>
+      <li id="ref-20">Deng, Y., Choi, Y., &amp; Shieber, S. (2024). From Explicit CoT to Implicit CoT: Learning to Internalize CoT Step by Step. <a href="https://arxiv.org/abs/2405.14838">arXiv:2405.14838</a>.</li>
+      <li id="ref-21">Shumailov, I., Shumaylov, Z., Zhao, Y., Papernot, N., Anderson, R., &amp; Gal, Y. (2024). AI models collapse when trained on recursively generated data. <em>Nature</em>, 631, 755–759.</li>
+      <li id="ref-22">LeCun, Y. (2022). A Path Towards Autonomous Machine Intelligence. <em>OpenReview</em>. <a href="https://openreview.net/forum?id=BZ5a1r-kVsf">openreview.net/forum?id=BZ5a1r-kVsf</a>.</li>
+      <li id="ref-23">Assran, M., Duval, Q., Misra, I., Bojanowski, P., Vincent, P., Rabbat, M., LeCun, Y., &amp; Ballas, N. (2023). Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture. <em>CVPR 2023</em>. <a href="https://arxiv.org/abs/2301.08243">arXiv:2301.08243</a>.</li>
+      <li id="ref-24">Assran, M., et al. (2025). V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning. <a href="https://arxiv.org/abs/2506.09985">arXiv:2506.09985</a>.</li>
+      <li id="ref-25">Bordes, F., Garrido, Q., et al. (2025). IntPhys 2: Benchmarking Intuitive Physics Understanding in Complex Synthetic Environments. <a href="https://arxiv.org/abs/2506.09849">arXiv:2506.09849</a>.</li>
+      <li id="ref-26">Punzo, S., Caselli, N., Pantelidis, I., Massafra, F., Lo Sardo, S., &amp; Salehi, M. (2026). How Do Video Foundation Models Encode Intuitive Physics? Probing Across Pretraining Paradigms. <a href="https://arxiv.org/abs/2606.09646">arXiv:2606.09646</a>.</li>
+    </ol>
+  </div>
+</article>

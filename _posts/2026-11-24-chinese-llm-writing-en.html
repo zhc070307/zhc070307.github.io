@@ -1,516 +1,406 @@
 ---
 layout: chinese-writing
 title: "At the Edge of Human Language: Compression, Syntax, and Thinking Mode in LLMs’ Default Chinese Prose"
+date: 2026-11-24 12:00:00 +0800
 lang: en
 other_lang: zh-CN
 translation: /2026/11/24/chinese-llm-writing.html
 translation_label: 中文版
 topic: Language models
-description: What makes model-written Chinese sound distinctive? We compare six models with 2,628 human answers using compression, syntax, and blinded reader judgments.
+description: Measuring default Chinese prose across six LLMs and 2,628 pre-2020 human answers using cross-genre compression, blinded readers, dual-parser delexicalized syntax, and paired thinking-mode toggles.
 preview_chart:
   - {label: Human baseline, value: "50.0"}
   - {label: Continue a human opening, value: "83.8"}
   - {label: Default answer, value: "90.0"}
-subject: "Empirical research · Chinese language models"
+subject: "Empirical study · Chinese language models"
 deck: >-
-  When language models write in Chinese, have they developed a machine dialect of their own? Or do they concentrate too heavily on one edge of the space that human writers already occupy? We tested these possibilities with cross-dictionary lossless compression, blinded reader judgments, two independent parsers that measure syntax after words are removed, and a comparison with thinking mode switched on and off.
-study_notes:
-  - "Benchmark: 558 Zhihu questions · 2,628 human answers written before 2020"
-  - "Models: DeepSeek · Gemini · GPT · Qwen · Kimi · GLM"
+  Measuring default Chinese prose across six LLMs and 2,628 pre-2020 human answers from C-HAT-Bench via cross-genre leave-one-family-out compression, blinded reader judgments, dual-parser delexicalized dependency syntax, and paired thinking-mode switches.
 ---
 
-<nav class="toc-links" aria-label="Sections">
-      <a href="#sec-compression">Compression</a>
-      <a href="#sec-mechanism">What drives 90%?</a>
-      <a href="#sec-prompt-blind">Prompts and readers</a>
-      <a href="#sec-syntax">Syntax</a>
-      <a href="#sec-thinking">Thinking mode</a>
-      <a href="#sec-discussion">Discussion</a>
-    </nav>
-
-<section class="kpi-strip">
-  <div class="kpi-card">
-    <div class="kpi-num">90.0%</div>
-    <div class="kpi-label">Cross-family compression ranking for six models’ default answers. The human baseline is 50%.</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-num">94.6–97.6%</div>
-    <div class="kpi-label">Ranking from syntax alone after removing word forms and adjusting for sentence length</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-num">33.3% vs 68.4%</div>
-    <div class="kpi-label">Judged AI-written by readers: banning stock phrases versus explicitly imitating conversational speech</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-num">+25.8 pp</div>
-    <div class="kpi-label">Rebound toward default syntax when thinking mode was enabled with the same prompt</div>
-  </div>
-</section>
+<details class="toc">
+  <summary>Table of Contents</summary>
+  <ul>
+    <li><a href="#sec-compression">1. Cross-Genre, Leave-One-Family-Out Lossless Compression</a></li>
+    <li><a href="#sec-mechanism">2. What Drives the $90\%$ Ranking? Dispersion and Dictionary Ablations</a></li>
+    <li><a href="#sec-prompt-blind">3. Style Prompts vs. Blinded Reader Judgments</a></li>
+    <li><a href="#sec-syntax">4. Delexicalized Dependency Syntax and Overshoot</a></li>
+    <li><a href="#sec-thinking">5. Style Rebound Under Thinking Mode</a></li>
+    <li><a href="#sec-discussion">6. Discussion and Limits of the Evidence</a></li>
+    <li><a href="#sec-refs">References</a></li>
+  </ul>
+</details>
 
 <article>
   <div class="prose">
     <p>
-      Spend enough time chatting with language models in Chinese and you start to recognize their default prose. But that intuition leaves two possibilities open. Training and alignment may have produced a way of writing quite unlike everyday human usage. Or every feature may already be familiar from human writing, with the model simply assigning too much probability to one edge of that distribution.
+      Using lossless compression distance to compare text sources and authorship dates back to <a class="cite" href="#ref-1">Benedetto et al. (2002)</a> and has recently been applied to characterize and detect LLM-generated text (<a class="cite" href="#ref-2">Berchtold et al., 2024</a>; <a class="cite" href="#ref-3">Hadad et al., 2026</a>). In parallel, corpus and syntactic analyses have documented systematic lexical, grammatical, and rhetorical divergences between human and LLM prose in both Chinese Q&amp;A (<a class="cite" href="#ref-4">Zhu et al., 2023</a>) and English news (<a class="cite" href="#ref-5">Muñoz-Ortiz et al., 2024</a>; <a class="cite" href="#ref-6">Reinhart et al., 2025</a>; <a class="cite" href="#ref-7">Zamaraeva et al., 2025</a>).
     </p>
     <p>
-      The distinction matters. In the first case, what readers recognize as “AI writing” would be a kind of underlying dialect that is hard to shake. In the second, the problem is concentration. Each part belongs to human language, yet several features shift in the same direction at once, making the passage as a whole feel out of place.
-    </p>
-    <p>
-      To measure the difference, we started with lossless compression. We combined it with a blinded reader study and an analysis of dependency syntax with word forms removed. This let us compare several widely used models on Chinese questions from Zhihu without compiling a list of telltale words or training a black-box detector.
+      For default Chinese LLM prose, an empirical distinction matters: does recognizable “AI style” reflect a machine dialect outside human language, or simultaneous concentration toward one edge of dimensions already present in formal written Chinese? Building on pre-2020 human texts and multi-model generations from C-HAT-Bench (<a class="cite" href="#ref-8">Yang et al., 2026</a>), we combine cross-genre leave-one-family-out lossless compression, style prompting, blinded reader evaluation, dual-parser delexicalized dependency syntax, and paired thinking-mode toggles under one protocol, while explicitly documenting historical register confounds and parser noise.
     </p>
 
-    <h2 id="sec-compression">1. Measuring a shift in style without a word list</h2>
+    <h2 id="sec-compression">1. Cross-Genre, Leave-One-Family-Out Lossless Compression</h2>
     <p>
-      Take one Zhihu question: “How would you draw an elegant map of the Shanghai Metro?” Here are two human answers from 2016, well before modern LLMs, alongside DeepSeek V4 Pro’s default answer to the same question. The excerpts below are translated from Chinese.
+      Consider a single Zhihu question from C-HAT-Bench—“How would you draw an elegant map of the Shanghai Metro?”—comparing two human answers written in 2016 with DeepSeek V4 Pro's default answer (translated from Chinese):
+    </p>
+    <blockquote>
+      <p><strong>Human answer A (2016-11-24):</strong> “First answer here, so bear with me if I don't know the etiquette. I like starting inside the loop. I'm only going by relative position below, so the distances between stations might be way off. We can roughly split the job into three parts [inside the loop &gt;&gt; near the loop &gt;&gt; farther out] lol…” (switching to the other models' news dictionary costs $4.6$ extra bytes)</p>
+      <p><strong>Human answer B (2016-11-01):</strong> “There are actually some design ideas behind the Shanghai Metro. If you want your map to look good and also show some of those ideas, I have a few suggestions. You can apply them to the old RML line framework…” (switching to the other models' news dictionary costs $2.4$ extra bytes)</p>
+      <p><strong>DeepSeek V4 Pro (default):</strong> “To draw an elegant map of the Shanghai Metro is, in essence, to seek a poetic balance between a network of extraordinary complexity and the clarity of visual communication. Beyond tracing lines, it is a discipline in the ordering of information and the expression of beauty. Elegance begins with the art of subtraction…” (switching to the other models' news dictionary saves $22.6$ bytes)</p>
+    </blockquote>
+    <p>
+      To measure distributional shift without hand-built cliché lists or black-box classifiers, we use lossless DEFLATE (level 6). All texts are normalized to Chinese characters only, skipping the first $24$ characters and keeping the next $192$, stripping punctuation, formatting, Latin abbreviations, and greetings. Each passage is compressed with two equal-length reference dictionaries: $300$ human news articles from 2005–2011 (THUCNews), and continuations of the same news openings produced by <strong>five other model families</strong>. When scoring any model, its entire product family is excluded from the model dictionary (leave-one-family-out).
+    </p>
+    <p>
+      On the Shanghai Metro example, DeepSeek's passage actually had the largest absolute compressed size under either dictionary, showing that raw compressibility alone misses the signal; the discriminative quantity is the byte difference between dictionaries. Extending this measurement across $558$ Zhihu questions, $2{,}628$ pre-2020 human answers, and six public models (GPT 5.5, DeepSeek V4 Pro, GLM 5.2, Gemini 3.5 Flash Low, Kimi K2.6, Qwen 3.7 Plus), we regression-calibrate scores on an independent historical human split to remove self-repetition and news-register affinity, and define the within-question ranking probability $W$:
+    </p>
+    $$W = \Pr\bigl(s_{\text{cal}}(\text{model}) &gt; s_{\text{cal}}(\text{human}) \mid \text{same question}\bigr),$$
+    <p>
+      where two random human answers to the same question have $\mathbb{E}[W] = 50\%$. Given only the question, the six models average $W = 90.0\%$ ($97.5\%$ interval $88.9\%\text{–}91.2\%$); when prompted to continue a human opening and scored strictly on the continuation, mean $W$ falls by $6.2\text{ pp}$ to $83.8\%$ (Table 1).
     </p>
   </div>
 
-  <div class="wide">
-    <div class="excerpt-grid">
-      <div class="excerpt-card">
-        <div>
-          <div class="excerpt-head"><span>Human answer A · 2016-11-24</span><span class="badge">Human</span></div>
-          <p class="excerpt-body">“First answer here, so bear with me if I don’t know the etiquette. I like starting inside the loop. I’m only going by relative position below, so the distances between stations might be way off. We can roughly split the job into three parts [inside the loop &gt;&gt; near the loop &gt;&gt; farther out] lol…”</p>
-        </div>
-        <div class="excerpt-foot">With the other models’ news dictionary: <strong class="neg">4.6 more bytes</strong></div>
-      </div>
-      <div class="excerpt-card">
-        <div>
-          <div class="excerpt-head"><span>Human answer B · 2016-11-01</span><span class="badge">Human</span></div>
-          <p class="excerpt-body">“There are actually some design ideas behind the Shanghai Metro. If you want your map to look good and also show some of those ideas, I have a few suggestions. You can apply them to the old RML line framework…”</p>
-        </div>
-        <div class="excerpt-foot">With the other models’ news dictionary: <strong class="neg">2.4 more bytes</strong></div>
-      </div>
-      <div class="excerpt-card ai">
-        <div>
-          <div class="excerpt-head"><span>DeepSeek V4 Pro · default</span><span class="badge ai">Model</span></div>
-          <p class="excerpt-body">“To draw an elegant map of the Shanghai Metro is, in essence, to seek a poetic balance between a network of extraordinary complexity and the clarity of visual communication. Beyond tracing lines, it is a discipline in the ordering of information and the expression of beauty. Elegance begins with the art of subtraction…”</p>
-        </div>
-        <div class="excerpt-foot">With the other models’ news dictionary: <strong class="pos">22.6 bytes saved</strong></div>
-      </div>
-    </div>
+  <div class="table-wrap">
+    <div class="table-caption"><strong>Table 1</strong> · Leave-one-family-out cross-genre compression ranking $W$ across $558$ Zhihu questions ($50\%$ = human baseline).</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th class="num">Direct answer $W$</th>
+          <th class="num">Human-opening continuation $W$</th>
+          <th class="num">Difference (cont. $-$ direct)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>GPT 5.5</td>
+          <td class="num">$75.3\%$</td>
+          <td class="num">$70.6\%$</td>
+          <td class="num">$-4.7\text{ pp}$</td>
+        </tr>
+        <tr>
+          <td>DeepSeek V4 Pro</td>
+          <td class="num">$88.6\%$</td>
+          <td class="num">$81.3\%$</td>
+          <td class="num">$-7.3\text{ pp}$</td>
+        </tr>
+        <tr>
+          <td>GLM 5.2</td>
+          <td class="num">$91.6\%$</td>
+          <td class="num">$82.9\%$</td>
+          <td class="num">$-8.7\text{ pp}$</td>
+        </tr>
+        <tr>
+          <td>Gemini 3.5 Flash Low</td>
+          <td class="num">$93.0\%$</td>
+          <td class="num">$89.7\%$</td>
+          <td class="num">$-3.3\text{ pp}$</td>
+        </tr>
+        <tr>
+          <td>Kimi K2.6</td>
+          <td class="num">$93.8\%$</td>
+          <td class="num">$83.8\%$</td>
+          <td class="num">$-10.0\text{ pp}$</td>
+        </tr>
+        <tr>
+          <td>Qwen 3.7 Plus</td>
+          <td class="num">$98.0\%$</td>
+          <td class="num">$94.7\%$</td>
+          <td class="num">$-3.3\text{ pp}$</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>Six-model mean</strong></td>
+          <td class="num"><strong>$90.0\%$</strong></td>
+          <td class="num"><strong>$83.8\%$</strong></td>
+          <td class="num"><strong>$-6.2\text{ pp}$</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="prose">
+    <h2 id="sec-mechanism">2. What Drives the $90\%$ Ranking? Dispersion and Dictionary Ablations</h2>
+    <p>
+      A $90\%$ ranking invites two overinterpretations: that the six models write nearly identically, or that the gap reflects a deep machine-only grammar. Two targeted controls narrow both claims (Table 2):
+    </p>
+    <ul>
+      <li><strong>Between-model dispersion ($180$ pre-selected questions, no model dictionary):</strong> Scaling within-question human mean squared distance to $1.00\times$, model dispersion in BGE Chinese semantic embedding space is $0.572\times$ (models converge strongly on topic selection and framing), yet in compression space built strictly from human dictionaries it reaches $0.926\times$—nearly as dispersed as human writers—while within-question $W$ on the same $180$ questions remains $90.2\%$. Models can differ substantially from one another while collectively sitting on one side of the human distribution.</li>
+      <li><strong>Reference-dictionary ablations ($558$ test answers held intact, only dictionary order altered):</strong> Shuffling dictionaries completely to preserve only single-character frequencies still yields $W = 77.4\%\text{–}77.6\%$; preserving adjacent character-pair (bigram) counts restores $W = 90.1\%\text{–}90.3\%$, matching the original ordered dictionary ($90.0\%$). Replacing the reference dictionary with early ChatGPT (HC3) vs. human answers drops $W$ to $56.7\%$ on contemporary non-GPT models.</li>
+    </ul>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-caption"><strong>Table 2</strong> · Reference-dictionary ablations ($558$ questions) and between-model relative dispersion ($180$ questions; human $= 1.00\times$).</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Control</th>
+          <th>Setting</th>
+          <th class="num">Observed value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Dictionary shuffle ($558$-question $W$)</td>
+          <td>Original dictionary order</td>
+          <td class="num">$90.0\%$</td>
+        </tr>
+        <tr>
+          <td>Dictionary shuffle ($558$-question $W$)</td>
+          <td>Adjacent character pairs preserved (bigram)</td>
+          <td class="num">$90.1\%\text{–}90.3\%$</td>
+        </tr>
+        <tr>
+          <td>Dictionary shuffle ($558$-question $W$)</td>
+          <td>Fully shuffled, character frequencies only (unigram)</td>
+          <td class="num">$77.4\%\text{–}77.6\%$</td>
+        </tr>
+        <tr>
+          <td>Cross-era reference ($558$-question $W$)</td>
+          <td>Early ChatGPT (HC3) dictionary scored on non-GPT models</td>
+          <td class="num">$56.7\%$</td>
+        </tr>
+        <tr>
+          <td>Between-model dispersion ($180$ questions)</td>
+          <td>BGE Chinese semantic embeddings</td>
+          <td class="num">$0.572\times$</td>
+        </tr>
+        <tr>
+          <td>Between-model dispersion ($180$ questions)</td>
+          <td>Human-dictionary compression space</td>
+          <td class="num">$0.926\times$</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note">By order-statistic symmetry, selecting the most extreme of $9$ human answers and comparing it with a $10\text{th}$ yields $W = 90\%$ without leaving the human distribution; reweighting character and bigram frequencies toward formal written prose is sufficient to produce this magnitude.</div>
+  </div>
+
+  <div class="prose">
+    <h2 id="sec-prompt-blind">3. Style Prompts vs. Blinded Reader Judgments</h2>
+    <p>
+      On $80$ fixed Zhihu questions, we compared <code>DeepSeek V4.1 Flash</code> and <code>Gemini 3.5 Flash</code> across four prompting conditions: <strong>default (C0)</strong>, <strong>ban stock phrases and list formatting (C1)</strong>, <strong>provide a historical human example (C2)</strong>, and <strong>human example plus first-person conversational instruction (C3)</strong>. In a double-blind Qualtrics study, $5$ readers completed $90$ non-duplicate judgments (within-reader retest agreement $80\%$, Cohen's $\kappa = 0.545$; C2 omitted). Table 3 summarizes both measures.
+    </p>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-caption"><strong>Table 3</strong> · DEFLATE6 compression rankings on $80$ fixed questions vs. blinded reader AI-judgment rates (models pooled, $90$ non-duplicate judgments).</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Condition</th>
+          <th class="num">DeepSeek V4.1 Flash $W$</th>
+          <th class="num">Gemini 3.5 Flash $W$</th>
+          <th class="num">Judged AI-written</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Historical human answers</td>
+          <td class="num">$50.0\%$ (baseline)</td>
+          <td class="num">$50.0\%$ (baseline)</td>
+          <td class="num">$26.7\%\;(8/30)$</td>
+        </tr>
+        <tr>
+          <td>Default answer (C0)</td>
+          <td class="num">$96.9\%$</td>
+          <td class="num">$96.9\%$</td>
+          <td class="num">$80.0\%\;(16/20)$</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>Ban clichés &amp; formatting (C1)</strong></td>
+          <td class="num"><strong>$57.5\%$</strong></td>
+          <td class="num"><strong>$61.4\%$</strong></td>
+          <td class="num"><strong>$33.3\%\;(7/21)$</strong></td>
+        </tr>
+        <tr>
+          <td>Human example (C2)</td>
+          <td class="num">$65.1\%$</td>
+          <td class="num">$71.7\%$</td>
+          <td class="num">— (not tested)</td>
+        </tr>
+        <tr>
+          <td>Example + spoken style (C3)</td>
+          <td class="num">$59.1\%$</td>
+          <td class="num">$60.8\%$</td>
+          <td class="num">$68.4\%\;(13/19)$</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note">Switching to Zstd (level 3) and expanding DeepSeek to $160$ questions reproduced the same compression pattern.</div>
   </div>
 
   <div class="prose">
     <p>
-      The third passage stands out, but phrases such as “a poetic balance” and “a discipline” can tempt us to attribute the whole difference to a few clichés. To measure a shift in the distribution as a whole, we needed a yardstick independent of anyone’s word list. We chose the classic lossless compression algorithm DEFLATE.
-    </p>
-    <p>
-      The compressor can encode a new passage by referring back to sequences in a reference dictionary. The closer the match in characters and local combinations, the fewer bytes the passage takes. To remove punctuation, formatting, English abbreviations, and opening pleasantries, we kept only Chinese characters, skipped the first 24, and took the next 192. We compressed each sample with two equally long dictionaries. One came from <strong>300 human-written news articles</strong> from 2005–2011. The other came from <strong>five other models’ continuations</strong> of the same news openings. When evaluating a model, we excluded its entire product family from the model dictionary so it could never recognize its own output.
-    </p>
-    <p>
-      On the Shanghai Metro question, DeepSeek’s answer actually occupied the most bytes of the three with either dictionary. Absolute compressibility alone would have missed the distinction. Switching to the other models’ news dictionary saved DeepSeek <strong>22.6 bytes</strong>, while the human answers cost <strong>2.4 and 4.6 extra bytes</strong>.
-    </p>
-    <p>
-      We applied this cross-genre, leave-one-family-out test to <strong>558 Zhihu questions, 2,628 pre-2020 human answers, and six publicly available models</strong> (GPT 5.5, DeepSeek V4 Pro, GLM 5.2, Gemini 3.5 Flash Low, Kimi K2.6, and Qwen 3.7 Plus). We used an independent historical human sample to calibrate the score by regression, adjusting for repetition within the text and affinity for news prose. For each question, we then calculated the probability that the model’s calibrated score exceeded a human answer’s score. We call this probability <strong><em>W</em></strong>. For two randomly selected human answers to the same question, its expected value is <strong>50%</strong>.
-    </p>
-    <p>
-      Given only the question, the six models averaged <strong><em>W</em> = 90.0%</strong> (97.5% interval, 88.9%–91.2%). Even the lowest, GPT 5.5 at 75.3%, was well above 50%. Qwen 3.7 Plus was highest at 98.0%. In a second condition, we gave the models the opening of a human answer, asked them to continue it, and scored only the new text. Mean <em>W</em> fell by 6.2 percentage points to <strong>83.8%</strong>.
+      Compression and human judgment diverge sharply on C3: while C1 and C3 both drop to $57.5\%\text{–}61.4\%$ on DEFLATE6, blinded readers flagged C1 at $33.3\%$ (close to human texts at $26.7\%$) but still flagged C3 at $68.4\%$ (near default C0 at $80.0\%$). Character-level compression reacts primarily to local frequencies and bigrams, missing higher-order sentence structure.
     </p>
 
-    <h2 id="sec-mechanism">2. What drives the 90% ranking?</h2>
+    <h2 id="sec-syntax">4. Delexicalized Dependency Syntax and Overshoot</h2>
     <p>
-      A 90% within-question ranking invites two inferences. Perhaps all six models sound much the same. Perhaps the shift reflects a deep, stable structure peculiar to machine language. We tested each idea separately.
+      To test syntactic structure independently of vocabulary, we delexicalized $1{,}771$ model and human answers ($35{,}254$ complete sentences), stripping all word forms and retaining only part-of-speech and dependency-relation skeletons (dependency-arc triples and ordered local subtrees). Every sentence was parsed independently with <strong>Stanza (<code>GSD-Simp charlm</code>)</strong> and <strong>spaCy (<code>zh_core_web_md</code>)</strong>. Main analyses use complete-sentence windows of at least $250$ Chinese characters after skipping the first sentence (with full-text checks), sentence-length adjustment, and five-fold question-held-out evaluation. A main result is counted only when both parsers agree in sign, both question-level $95\%$ bootstrap intervals exclude $0$, and each survives Holm correction ($p &lt; 0.05$).
     </p>
     <p>
-      First we measured <strong>how far apart the models were from one another</strong>. On 180 questions selected in advance by question ID, we used no model dictionary. We divided the mean squared distance between model answers by the mean squared distance between human authors answering the same question, setting human dispersion at 1.00×. In <strong>BGE Chinese semantic embedding space</strong>, model dispersion was just <strong>0.572×</strong> human dispersion. Models converged on what to discuss and which angle to take. In <strong>compression space built entirely from human dictionaries</strong>, the ratio was <strong>0.926×</strong>, nearly as dispersed as the human authors. On those same 180 questions, the models’ within-question <em>W</em> against humans was still <strong>90.2%</strong>. Models can differ substantially from one another while collectively occupying one side of the human distribution.
+      Even with every word form removed, default answers (C0) remain near ceiling across families: DeepSeek C0 reaches $W = 94.6\%$ (Stanza) / $96.9\%$ (spaCy), and Gemini C0 reaches $97.6\%$ / $94.8\%$ (full-text $95.4\%\text{–}97.2\%$). On individual dual-parser-verified structural measures at fixed sentence length, both models exhibit <strong>longer mean dependency distance</strong> (DeepSeek $+0.186$ / $+0.155$; Gemini $+0.244$ / $+0.087$) and <strong>lower rates of explicit conjunctions and clause linkers</strong> (DeepSeek $-0.268$ / $-0.250$; Gemini $-0.165$ / $-0.166$) than pre-2020 Zhihu writers.
     </p>
     <p>
-      Next we asked <strong>which information in the reference dictionaries mattered</strong>. We left all test answers on the 558 questions untouched and rearranged only the dictionaries. Shuffling away all order while preserving <strong>single-character frequencies</strong> still gave a mean <em>W</em> of <strong>77.4%–77.6%</strong>. Preserving counts of <strong>adjacent character pairs</strong> restored <em>W</em> to <strong>90.1%–90.3%</strong>, essentially the original result. But when the dictionaries instead contrasted early ChatGPT answers from HC3 with human answers, <em>W</em> fell to <strong>56.7%</strong> on contemporary non-GPT models’ Zhihu answers.
+      Style prompts also shift delexicalized syntax, with asymmetric amplitudes across the two models. DeepSeek falls to $41.0\%$ / $35.8\%$ in C1 and $49.5\%$ / $41.3\%$ in C2, then drops to $21.1\%$ (Stanza) / $14.0\%$ (spaCy; full-text $16.2\%$ / $9.4\%$) in C3—overshooting past the $50\%$ human baseline in the opposite direction. Gemini stays within $47.2\%\text{–}67.9\%$ across C1–C3 without comparable overshoot, while its length-adjusted tree depth (<code>depth_adj</code>) becomes significantly shallower in both parsers ($-0.044$ / $-0.102$).
     </p>
   </div>
 
-  <div class="wide">
-    <div class="fig-card panel">
-      <div class="fig-header">
-        <div>
-          <h3 class="fig-title">Figure 1. Within-question compression rankings, dictionary shuffles, and dispersion across models</h3>
-          <p class="fig-sub">Left: ranking probability W for direct answers and continuations of human openings on 558 questions. Right: W after rearranging the dictionaries, and relative dispersion on 180 questions.</p>
-        </div>
-      </div>
-      <div class="chart-scroll">
-      <div class="fig-split">
-        <svg viewBox="0 0 480 265" aria-label="Within-question compression rankings for six models">
-          <line x1="150" y1="26" x2="150" y2="232" stroke="var(--border-strong)" stroke-dasharray="4 3" />
-          <text x="150" y="18" text-anchor="middle" class="svg-muted">50% human baseline</text>
-          <line x1="252" y1="26" x2="252" y2="232" stroke="var(--surface-warm)" />
-          <text x="252" y="18" text-anchor="middle" class="svg-muted">70%</text>
-          <line x1="354" y1="26" x2="354" y2="232" stroke="var(--comparison)" stroke-opacity="0.35" stroke-dasharray="3 3" />
-          <text x="354" y="18" text-anchor="middle" class="svg-muted" style="fill:var(--comparison)">90% mean</text>
-          <line x1="405" y1="26" x2="405" y2="232" stroke="var(--surface-warm)" />
-          <text x="405" y="18" text-anchor="middle" class="svg-muted">100%</text>
-
-          <text x="140" y="52" text-anchor="end" class="svg-label">GPT 5.5</text>
-          <line x1="255.1" y1="48" x2="279.0" y2="48" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="255.1" cy="48" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="279.0" cy="48" r="5.5" fill="var(--accent)" />
-          <text x="288" y="52" class="svg-num">75.3%</text>
-
-          <text x="140" y="84" text-anchor="end" class="svg-label">DeepSeek V4 Pro</text>
-          <line x1="309.6" y1="80" x2="346.9" y2="80" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="309.6" cy="80" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="346.9" cy="80" r="5.5" fill="var(--accent)" />
-          <text x="356" y="84" class="svg-num">88.6%</text>
-
-          <text x="140" y="116" text-anchor="end" class="svg-label">GLM 5.2</text>
-          <line x1="317.8" y1="112" x2="362.2" y2="112" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="317.8" cy="112" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="362.2" cy="112" r="5.5" fill="var(--accent)" />
-          <text x="371" y="116" class="svg-num">91.6%</text>
-
-          <text x="140" y="148" text-anchor="end" class="svg-label">Gemini 3.5 Flash Low</text>
-          <line x1="352.5" y1="144" x2="369.3" y2="144" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="352.5" cy="144" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="369.3" cy="144" r="5.5" fill="var(--accent)" />
-          <text x="378" y="148" class="svg-num">93.0%</text>
-
-          <text x="140" y="180" text-anchor="end" class="svg-label">Kimi K2.6</text>
-          <line x1="322.4" y1="176" x2="373.4" y2="176" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="322.4" cy="176" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="373.4" cy="176" r="5.5" fill="var(--accent)" />
-          <text x="382" y="180" class="svg-num">93.8%</text>
-
-          <text x="140" y="212" text-anchor="end" class="svg-label">Qwen 3.7 Plus</text>
-          <line x1="378.0" y1="208" x2="394.8" y2="208" stroke="var(--border-strong)" stroke-width="2" />
-          <circle cx="378.0" cy="208" r="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <circle cx="394.8" cy="208" r="5.5" fill="var(--accent)" />
-          <text x="404" y="212" class="svg-num">98.0%</text>
-
-          <circle cx="158" cy="250" r="5" fill="var(--accent)" />
-          <text x="168" y="254" class="svg-muted">Direct (mean 90.0%)</text>
-          <circle cx="305" cy="250" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
-          <text x="315" y="254" class="svg-muted">Continuation (83.8%)</text>
-        </svg>
-
-        <svg viewBox="0 0 360 265" aria-label="Dispersion ratios and dictionary ablations">
-          <text x="8" y="18" class="svg-label" style="font-weight:600">Dictionary shuffles (W, 558 questions)</text>
-          <text x="8" y="45" class="svg-muted">Original order</text>
-          <rect x="108" y="34" width="180" height="14" rx="3" fill="var(--accent)" />
-          <text x="295" y="45" class="svg-num">90.0%</text>
-
-          <text x="8" y="72" class="svg-muted">Pairs preserved</text>
-          <rect x="108" y="61" width="180.4" height="14" rx="3" fill="var(--series-teal)" />
-          <text x="295" y="72" class="svg-num">90.2%</text>
-
-          <text x="8" y="99" class="svg-muted">Characters only</text>
-          <rect x="108" y="88" width="155" height="14" rx="3" fill="var(--series-light)" />
-          <text x="270" y="99" class="svg-num">77.5%</text>
-
-          <text x="8" y="126" class="svg-muted">Early ChatGPT</text>
-          <rect x="108" y="115" width="113.4" height="14" rx="3" fill="var(--border)" />
-          <text x="228" y="126" class="svg-num">56.7%</text>
-
-          <line x1="8" y1="148" x2="350" y2="148" stroke="var(--border)" />
-
-          <text x="8" y="172" class="svg-label" style="font-weight:600">Between-model dispersion (180 questions)</text>
-          <line x1="288" y1="184" x2="288" y2="246" stroke="var(--border-strong)" stroke-dasharray="3 3" />
-          <text x="288" y="258" text-anchor="middle" class="svg-muted">1.00× human</text>
-
-          <text x="8" y="202" class="svg-muted">BGE semantics</text>
-          <rect x="108" y="191" width="103" height="15" rx="3" fill="var(--comparison)" />
-          <text x="218" y="203" class="svg-num">0.572×</text>
-
-          <text x="8" y="232" class="svg-muted">Human dicts.</text>
-          <rect x="108" y="221" width="166.7" height="15" rx="3" fill="var(--series-teal)" />
-          <text x="281" y="233" class="svg-num">0.926×</text>
-        </svg>
-      </div>
-      </div>
-      <div class="fig-caption">
-        Consider ten answers to the same question, all written by humans. Choose the most extreme of the first nine, then compare it with the tenth. By symmetry, the selected answer wins 90% of the time. A ranking of 90% need not require language beyond a human writer’s reach. It can arise simply by reweighting character frequencies and adjacent pairs toward formal written usage.
-      </div>
-    </div>
-  </div>
-
-  <div class="prose">
-    <h2 id="sec-prompt-blind">3. Prompts move the compression score. Do readers agree?</h2>
-    <p>
-      If much of the surface shift comes from reweighting familiar patterns, how much control does a prompt give us? When it brings the compression ranking back toward 50%, does the resulting prose actually sound more human to a reader who does not know who wrote it?
-    </p>
-    <p>
-      We compared <strong>DeepSeek V4.1 Flash</strong> and <strong>Gemini 3.5 Flash</strong> on the same 80 fixed Zhihu questions under four conditions: <strong>default answer (C0)</strong>, <strong>ban stock phrases and formatting (C1)</strong>, <strong>provide a human example (C2)</strong>, and <strong>add a first-person, conversational style instruction to the example (C3)</strong>.
-    </p>
-    <p>
-      Both models started at <strong>96.9%</strong> on DEFLATE6. All three style prompts lowered the ranking substantially. DeepSeek fell to <strong>57.5% (C1), 65.1% (C2), and 59.1% (C3)</strong>. Gemini fell to <strong>61.4% (C1), 71.7% (C2), and 60.8% (C3)</strong>. The trend held when we switched to Zstd3 and when we retested DeepSeek on an expanded set of 160 questions.
-    </p>
-    <p>
-      In a double-blind Qualtrics study, five readers made 90 non-duplicate judgments. Within-reader agreement on retesting was 80% (κ = 0.545). The example-only condition, C2, was omitted. Readers labeled <strong>26.7%</strong> of the original human answers AI-written (8/30). <strong>Banning stock phrases (C1)</strong> came closest at <strong>33.3%</strong> (7/21). Despite a similarly low compression score, <strong>the conversational imitation (C3)</strong> was judged AI-written <strong>68.4%</strong> of the time (13/19), much closer to the default’s <strong>80.0%</strong> (16/20).
-    </p>
-  </div>
-
-  <div class="wide">
-    <div class="fig-card panel">
-      <div class="fig-header">
-        <div>
-          <h3 class="fig-title">Figure 2. Compression rankings and the share of answers readers judged AI-written</h3>
-          <p class="fig-sub">Left: DEFLATE6 rankings for two models on 80 fixed questions. Right: 90 non-duplicate judgments by five blinded readers.</p>
-        </div>
-      </div>
-      <div class="chart-scroll">
-      <div class="fig-split">
-        <svg viewBox="0 0 460 250" aria-label="Compression rankings by model and prompt">
-          <line x1="46" y1="35" x2="440" y2="35" stroke="var(--surface-warm)" />
-          <text x="40" y="39" text-anchor="end" class="svg-muted">100%</text>
-          <line x1="46" y1="120" x2="440" y2="120" stroke="var(--comparison)" stroke-opacity="0.45" stroke-dasharray="4 3" />
-          <text x="40" y="124" text-anchor="end" class="svg-muted" style="fill:var(--comparison)">50%</text>
-          <line x1="46" y1="205" x2="440" y2="205" stroke="var(--border-strong)" />
-          <text x="40" y="209" text-anchor="end" class="svg-muted">0%</text>
-
-          <rect x="74" y="40.3" width="28" height="164.7" rx="3" fill="var(--accent)" />
-          <text x="88" y="34" text-anchor="middle" class="svg-num">96.9</text>
-          <rect x="106" y="40.3" width="28" height="164.7" rx="3" fill="var(--comparison)" />
-          <text x="120" y="34" text-anchor="middle" class="svg-num">96.9</text>
-          <text x="104" y="224" text-anchor="middle" class="svg-label">Default (C0)</text>
-
-          <rect x="172" y="107.2" width="28" height="97.8" rx="3" fill="var(--accent)" />
-          <text x="186" y="101" text-anchor="middle" class="svg-num">57.5</text>
-          <rect x="204" y="100.6" width="28" height="104.4" rx="3" fill="var(--comparison)" />
-          <text x="218" y="94" text-anchor="middle" class="svg-num">61.4</text>
-          <text x="202" y="224" text-anchor="middle" class="svg-label">Ban clichés (C1)</text>
-
-          <rect x="270" y="94.3" width="28" height="110.7" rx="3" fill="var(--accent)" />
-          <text x="284" y="88" text-anchor="middle" class="svg-num">65.1</text>
-          <rect x="302" y="83.1" width="28" height="121.9" rx="3" fill="var(--comparison)" />
-          <text x="316" y="77" text-anchor="middle" class="svg-num">71.7</text>
-          <text x="300" y="224" text-anchor="middle" class="svg-label">Example (C2)</text>
-
-          <rect x="368" y="104.5" width="28" height="100.5" rx="3" fill="var(--accent)" />
-          <text x="382" y="98" text-anchor="middle" class="svg-num">59.1</text>
-          <rect x="400" y="101.6" width="28" height="103.4" rx="3" fill="var(--comparison)" />
-          <text x="414" y="95" text-anchor="middle" class="svg-num">60.8</text>
-          <text x="398" y="224" text-anchor="middle" class="svg-label">Spoken (C3)</text>
-
-          <rect x="130" y="238" width="10" height="10" rx="2" fill="var(--accent)" />
-          <text x="145" y="247" class="svg-muted">DeepSeek V4.1 Flash</text>
-          <rect x="275" y="238" width="10" height="10" rx="2" fill="var(--comparison)" />
-          <text x="290" y="247" class="svg-muted">Gemini 3.5 Flash</text>
-        </svg>
-
-        <svg viewBox="0 0 360 250" aria-label="Share of answers judged AI-written">
-          <text x="8" y="22" class="svg-label" style="font-weight:600">Judged AI-written by blinded readers</text>
-
-          <text x="8" y="64" class="svg-label">Human text</text>
-          <rect x="96" y="50" width="58.7" height="20" rx="4" fill="var(--series-teal)" />
-          <text x="162" y="65" class="svg-num" style="fill:var(--series-teal)">26.7% (8/30)</text>
-
-          <text x="8" y="108" class="svg-label">Ban clichés (C1)</text>
-          <rect x="96" y="94" width="73.3" height="20" rx="4" fill="var(--series-light)" />
-          <text x="177" y="109" class="svg-num" style="fill:var(--accent)">33.3% (7/21)</text>
-
-          <text x="8" y="152" class="svg-label">Spoken (C3)</text>
-          <rect x="96" y="138" width="150.5" height="20" rx="4" fill="var(--comparison-light)" />
-          <text x="253" y="153" class="svg-num" style="fill:var(--comparison)">68.4% (13/19)</text>
-
-          <text x="8" y="196" class="svg-label">Default (C0)</text>
-          <rect x="96" y="182" width="176" height="20" rx="4" fill="var(--comparison)" />
-          <text x="279" y="197" class="svg-num" style="fill:var(--comparison)">80.0% (16/20)</text>
-
-          <text x="8" y="236" class="svg-muted">Both models pooled. C2 was omitted from the reader study.</text>
-        </svg>
-      </div>
-      </div>
-      <div class="fig-caption">
-        The split illustrates a limit of this measure. Lossless compression responds to character frequencies and short combinations, placing C1 and C3 at nearly the same level on the left. Readers appear to be picking up on something else as well: the structure of the sentences.
-      </div>
-    </div>
-  </div>
-
-  <div class="prose">
-    <h2 id="sec-syntax">4. After the words are gone: syntax and overshoot</h2>
-    <p>
-      To see what changed in the syntax, we delexicalized <strong>1,771 answers containing 35,254 complete sentences</strong> from the two models across conditions. We removed all word forms, keeping the syntactic skeleton built from parts of speech and dependency relations, represented as dependency-arc triples and ordered local subtrees.
-    </p>
-    <p>
-      Automatic Chinese parsing is imperfect, so we ran every sentence through two independent parsers: <strong>Stanza (GSD-Simp charlm)</strong> and <strong>spaCy (zh_core_web_md)</strong>. For the main analysis we skipped the first sentence, then took complete sentences until the window contained at least 250 Chinese characters. We also checked the full texts. We adjusted for sentence length and used five-fold evaluation with entire questions held out. We counted a main finding only when both parsers agreed on direction, both question-level 95% bootstrap intervals excluded zero, and each result survived Holm correction (p &lt; 0.05).
-    </p>
-    <p>
-      Even after every word form was removed, default answers (C0) were easy to distinguish across model families. DeepSeek’s length-adjusted <em>W</em> was <strong>94.6% with Stanza and 96.9% with spaCy</strong>. Gemini’s was <strong>97.6% and 94.8%</strong>, respectively. Full-text rankings likewise ranged from 95.4% to 97.2%. Two structural measures showed the same bias in both models and both parsers. At a given sentence length, <strong>mean dependency distance was significantly greater</strong> (DeepSeek +0.186 / +0.155, Gemini +0.244 / +0.087), meaning that modifiers and their heads were farther apart. <strong>The rate of explicit conjunctions and clause linking was significantly lower</strong> (DeepSeek −0.268 / −0.250, Gemini −0.165 / −0.166). The models linked clauses with overt conjunctions less often than pre-2020 Zhihu writers did.
-    </p>
-    <p>
-      Syntax also responded to style prompts, but the two models moved by different amounts. From 94.6% / 96.9% at default, DeepSeek fell to <strong>41.0% / 35.8%</strong> in C1 and <strong>49.5% / 41.3%</strong> in C2, near the 50% human baseline. In C3 it dropped to <strong>21.1% / 14.0%</strong> (Stanza / spaCy), and to 16.2% / 9.4% on full texts. It had overshot the historical baseline in the direction opposite its default syntax. Gemini moved less. Its C1–C3 scores stayed within <strong>47.2%–67.9%</strong>, with no comparable overshoot. Its adjusted syntactic tree depth (depth_adj) became significantly shallower in both parsers (−0.044 / −0.102).
-    </p>
-  </div>
-
-  <div class="wide">
-    <div class="fig-card panel">
-      <div class="fig-header">
-        <div>
-          <h3 class="fig-title">Figure 3. Delexicalized syntax rankings and overshoot</h3>
-          <p class="fig-sub">The 50% line marks parity with human answers to the same question. Horizontal bars show question-level 95% confidence intervals for the main window. Switch parsers to see both estimates.</p>
-        </div>
+  <figure class="article-figure wide-fig">
+    <div class="figure-frame">
+      <div class="figure-bar">
+        <span>Switch between independent dependency parsers (bars show question-level $95\%$ bootstrap CIs)</span>
         <div class="toggle-group" role="group" aria-label="Choose a dependency parser">
           <button class="toggle-btn active" aria-pressed="true" data-parser="stanza">Stanza</button>
           <button class="toggle-btn" aria-pressed="false" data-parser="spacy">spaCy</button>
         </div>
       </div>
-
       <div class="chart-scroll">
-      <svg id="syntax-svg" viewBox="0 0 860 280" aria-label="Delexicalized syntax rankings and overshoot"></svg>
-      </div>
-
-      <div class="fig-caption">
-        DeepSeek’s mean in C1 was closer to 50% than in C3. However, the formal within-question test of the difference in absolute distance (|W<sub>C1</sub> − 0.5| − |W<sub>C3</sub> − 0.5|) was not significant in the main window (both p &gt; 0.7). On the 24 questions shared by the syntax and reader studies, the syntax ranking was moderately positively correlated with the share of judgments calling an answer AI-written (Stanza ρ = 0.568, spaCy ρ = 0.601).
+        <svg id="syntax-svg" viewBox="0 0 860 280" aria-label="Delexicalized syntax rankings and overshoot"></svg>
       </div>
     </div>
-  </div>
+    <figcaption>
+      <strong>Figure 1</strong> · Delexicalized dependency-syntax ranking $W$ in the main window ($50\%$ = human baseline). Statistically, while DeepSeek's mean in C1 sits closer to $50\%$ than in C3, the formal within-question test of $|W_{\mathrm{C1}} - 0.5| - |W_{\mathrm{C3}} - 0.5|$ is not significant in the main window ($-0.045$ / $-0.051$, both $p &gt; 0.7$). Across the $24$ questions shared with the reader study, syntax ranking correlates moderately with the AI-judgment rate (Stanza $\rho = 0.568$, spaCy $\rho = 0.601$).
+    </figcaption>
+  </figure>
 
   <div class="prose">
     <p>
-      Two sentences from different questions illustrate the change in span and layering. The translations convey the sense of the original Chinese, where the structures were measured.
+      Two sentences from different questions illustrate the shift from long prenominal modifiers and parenthetical coordination (C0) to shallow conditional clauses and direct speech (C3; translated from the Chinese texts where syntax was measured):
+    </p>
+    <blockquote>
+      <p><strong>Gemini C0 (default):</strong> “Which particular sector's investment opportunities or development paths are you more interested in (for example, smart agricultural equipment, branded farm products, or agricultural supply chains)?”</p>
+      <p><strong>Gemini C3 (conversational prompt):</strong> “If B gets it, the tension in the scene goes through the roof. If B just stands there and asks, ‘Which one?’, it gets awkward real fast.”</p>
+    </blockquote>
+
+    <h2 id="sec-thinking">5. Style Rebound Under Thinking Mode</h2>
+    <p>
+      To test how test-time reasoning affects style adherence, we ran a paired toggle on <code>DeepSeek V4.1 Flash</code> across a $160$-question pool (including the main $80$): keeping the human-example prompt (C2) identical word for word and changing only thinking mode from off (C2) to on (C4). Contrary to the expectation that longer deliberation improves style compliance, enabling thinking moved outputs significantly back toward default prose on both compression and syntax (Table 4).
     </p>
   </div>
 
-  <div class="wide">
-    <div class="excerpt-grid two-col">
-      <div class="excerpt-card ai">
-        <div class="excerpt-head"><span>Default syntax · Gemini C0</span><span class="badge ai">Long prenominal modifier and parenthetical list</span></div>
-        <p class="excerpt-body">“Which particular sector’s investment opportunities or development paths are you more interested in (for example, smart agricultural equipment, branded farm products, or agricultural supply chains)?”</p>
-      </div>
-      <div class="excerpt-card neutral">
-        <div class="excerpt-head"><span>Conversational prompt · Gemini C3</span><span class="badge">Short conditional clauses and direct speech</span></div>
-        <p class="excerpt-body">“If B gets it, the tension in the scene goes through the roof. If B just stands there and asks, ‘Which one?’, it gets awkward real fast.”</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="prose">
-    <h2 id="sec-thinking">5. Why does default style return in thinking mode?</h2>
-    <p>
-      If prompts can move both word choice and syntax away from their defaults, what happens when we give the model more computation at inference time by turning on thinking mode? A natural expectation is that longer internal reasoning would help it understand and follow the requested style more precisely.
-    </p>
-    <p>
-      We ran a paired test on DeepSeek V4.1 Flash in a pool of 160 questions that included the main 80. We kept <strong>the human-example prompt (C2) identical, word for word</strong>, and changed just one setting: thinking mode went from off to on (C4).
-    </p>
-    <p>
-      The result ran counter to that expectation. Output that had approached the human baseline moved significantly back toward the default on both measures. DEFLATE6 (148 questions) rose from 64.4% to <strong>76.3%</strong>, with a <strong>paired difference of +13.4 percentage points</strong> (Holm p = 0.0005). Zstd3 rose from 70.7% to <strong>78.8%</strong>. Across 146 matched pairs, the delexicalized syntax ranking rose by <strong>25.8 points with Stanza</strong> and <strong>23.1 with spaCy</strong> (both two-sided Holm p = 0.0008). Restricting the analysis to the 84 pairs where both outputs qualified on the first attempt still gave increases of <strong>27.5 / 23.8 points</strong>. Explicit conjunction rates fell significantly in both parsers (−0.0665 / −0.0684, p = 0.0008), in the same direction as the difference between default and human answers.
-    </p>
-    <p>
-      Could harder questions have raised the average by calling for more formal prose? We tested the interaction between difficulty and thinking mode across 73 hard and 73 easy questions. It was not significant for compression (p = 0.1539) or syntax (interaction p = 1.0 for <em>W</em>, p &gt; 0.15 for explicit conjunctions). We saw the pull toward default expression at both difficulty levels.
-    </p>
-  </div>
-
-  <div class="wide">
-    <div class="fig-card panel">
-      <div class="fig-header">
-        <div>
-          <h3 class="fig-title">Figure 4. Turning thinking mode on moves both compression and syntax toward default</h3>
-          <p class="fig-sub">DeepSeek V4.1 Flash received the same human-example prompt throughout the pool of 160 questions. Only thinking mode changed, from off (C2) to on (C4).</p>
-        </div>
-      </div>
-
-      <div class="chart-scroll">
-      <svg viewBox="0 0 860 225" aria-label="Compression and syntax rankings with thinking mode off and on">
-        <text x="16" y="22" class="svg-label" style="font-weight:700">Compression ranking (C2 → C4)</text>
-        <line x1="120" y1="36" x2="120" y2="188" stroke="var(--border-strong)" stroke-dasharray="4 3" />
-        <text x="120" y="205" text-anchor="middle" class="svg-muted">50% baseline</text>
-        <line x1="255" y1="36" x2="255" y2="188" stroke="var(--surface-warm)" />
-        <text x="255" y="205" text-anchor="middle" class="svg-muted">75%</text>
-        <line x1="390" y1="36" x2="390" y2="188" stroke="var(--surface-warm)" />
-        <text x="390" y="205" text-anchor="middle" class="svg-muted">100%</text>
-
-        <text x="110" y="82" text-anchor="end" class="svg-label">DEFLATE6</text>
-        <line x1="197.8" y1="78" x2="256" y2="78" stroke="var(--comparison)" stroke-width="3" />
-        <polygon points="262,78 253,73 253,83" fill="var(--comparison)" />
-        <circle cx="197.8" cy="78" r="5.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.2" />
-        <circle cx="262.0" cy="78" r="5.5" fill="var(--comparison)" />
-        <text x="197.8" y="65" text-anchor="middle" class="svg-muted">64.4%</text>
-        <text x="272" y="82" class="svg-num" style="fill:var(--comparison)">76.3% (+13.4 pp)</text>
-
-        <text x="110" y="146" text-anchor="end" class="svg-label">Zstd3</text>
-        <line x1="231.8" y1="142" x2="270" y2="142" stroke="var(--comparison)" stroke-width="3" />
-        <polygon points="275.5,142 266.5,137 266.5,147" fill="var(--comparison)" />
-        <circle cx="231.8" cy="142" r="5.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.2" />
-        <circle cx="275.5" cy="142" r="5.5" fill="var(--comparison)" />
-        <text x="231.8" y="129" text-anchor="middle" class="svg-muted">70.7%</text>
-        <text x="286" y="146" class="svg-num" style="fill:var(--comparison)">78.8%</text>
-
-        <line x1="435" y1="16" x2="435" y2="210" stroke="var(--border)" />
-
-        <text x="460" y="22" class="svg-label" style="font-weight:700">Syntax rebound ΔW (C4 − C2, 95% CI)</text>
-        <line x1="570" y1="36" x2="570" y2="188" stroke="var(--border-strong)" stroke-dasharray="4 3" />
-        <text x="570" y="205" text-anchor="middle" class="svg-muted">0 pp</text>
-        <line x1="700" y1="36" x2="700" y2="188" stroke="var(--surface-warm)" />
-        <text x="700" y="205" text-anchor="middle" class="svg-muted">+20 pp</text>
-        <line x1="797.5" y1="36" x2="797.5" y2="188" stroke="var(--surface-warm)" />
-        <text x="797.5" y="205" text-anchor="middle" class="svg-muted">+35 pp</text>
-
-        <text x="560" y="66" text-anchor="end" class="svg-label">Stanza · all 146</text>
-        <line x1="698.1" y1="62" x2="776.7" y2="62" stroke="var(--accent)" stroke-width="2.5" />
-        <circle cx="737.7" cy="62" r="5.5" fill="var(--accent)" />
-        <text x="784" y="66" class="svg-num">+25.8 pp</text>
-
-        <text x="560" y="100" text-anchor="end" class="svg-muted">Stanza · 84 no retries</text>
-        <line x1="696.8" y1="96" x2="800.1" y2="96" stroke="var(--series-light)" stroke-width="2" />
-        <circle cx="748.8" cy="96" r="4.5" fill="var(--series-light)" />
-        <text x="806" y="100" class="svg-muted">+27.5 pp</text>
-
-        <text x="560" y="140" text-anchor="end" class="svg-label">spaCy · all 146</text>
-        <line x1="679.2" y1="136" x2="760.5" y2="136" stroke="var(--comparison)" stroke-width="2.5" />
-        <circle cx="720.2" cy="136" r="5.5" fill="var(--comparison)" />
-        <text x="768" y="140" class="svg-num" style="fill:var(--comparison)">+23.1 pp</text>
-
-        <text x="560" y="174" text-anchor="end" class="svg-muted">spaCy · 84 no retries</text>
-        <line x1="670.1" y1="170" x2="778.0" y2="170" stroke="var(--comparison-light)" stroke-width="2" />
-        <circle cx="724.7" cy="170" r="4.5" fill="var(--comparison-light)" />
-        <text x="785" y="174" class="svg-muted">+23.8 pp</text>
-      </svg>
-      </div>
-
-      <div class="fig-caption">
-        On both hard and easy questions, enabling thinking mode raised compression and syntax rankings and lowered the share of explicit conjunctions. The subset with no retries reproduced the magnitude of the rebound.
-      </div>
-    </div>
+  <div class="table-wrap">
+    <div class="table-caption"><strong>Table 4</strong> · Paired rebound on <code>DeepSeek V4.1 Flash</code> when switching thinking mode from off (C2) to on (C4) under an identical prompt.</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Metric &amp; subset</th>
+          <th class="num">C2 (off)</th>
+          <th class="num">C4 (on)</th>
+          <th class="num">Paired shift $\Delta$</th>
+          <th class="num">Two-sided Holm $p$</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DEFLATE6 compression (C2 $n=158$ / C4 $n=148$; $146$ paired)</td>
+          <td class="num">$64.4\%$</td>
+          <td class="num">$76.3\%$</td>
+          <td class="num">$+13.4\text{ pp}$</td>
+          <td class="num">$0.0005$</td>
+        </tr>
+        <tr>
+          <td>Zstd3 compression (C2 $n=158$ / C4 $n=148$; $146$ paired)</td>
+          <td class="num">$70.7\%$</td>
+          <td class="num">$78.8\%$</td>
+          <td class="num">$+8.7\text{ pp}$</td>
+          <td class="num">—</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>Delexicalized syntax, Stanza (all $146$ pairs)</strong></td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num"><strong>$+25.8\text{ pp}$</strong></td>
+          <td class="num">$0.0008$</td>
+        </tr>
+        <tr>
+          <td>Delexicalized syntax, Stanza ($84$ zero-retry pairs)</td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num">$+27.5\text{ pp}$</td>
+          <td class="num">—</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>Delexicalized syntax, spaCy (all $146$ pairs)</strong></td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num"><strong>$+23.1\text{ pp}$</strong></td>
+          <td class="num">$0.0008$</td>
+        </tr>
+        <tr>
+          <td>Delexicalized syntax, spaCy ($84$ zero-retry pairs)</td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num">$+23.8\text{ pp}$</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td>Explicit conjunction rate (Stanza / spaCy)</td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num">$-0.0665$ / $-0.0684$</td>
+          <td class="num">$0.0008$</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note">Interaction tests between hard ($n = 73$) and easy ($n = 73$) questions were non-significant for compression ($p = 0.1539$), syntax $W$ ($p = 1.0$), and explicit conjunctions ($p &gt; 0.15$), showing the rebound occurs across difficulty levels.</div>
   </div>
 
   <div class="prose">
-    <h2 id="sec-discussion">6. Discussion and limits of the evidence</h2>
+    <h2 id="sec-discussion">6. Discussion and Limits of the Evidence</h2>
     <p>
-      The compression results, distances between writers, blinded judgments, syntax measures, and thinking-mode comparison bring us back to the question we started with.
-    </p>
-    <p>
-      The evidence gives us little reason to posit a machine dialect outside human language. Single-character frequencies and adjacent pairs survive dictionary shuffling well enough to reproduce the 90% compression ranking. The longer dependencies and fewer explicit conjunctions in default answers are also familiar features of formal written Chinese. A single style instruction can bring models back toward the human baseline or even past it. They evidently cover a broad range of human language.
-    </p>
-    <p>
-      Yet calling default prose an ordinary corner of human writing would miss what happens when its features coincide. The models narrow their choice of content, favor particular character pairs, stretch dependency spans, and use fewer explicit conjunctions. Each tendency falls within human experience on its own. Taken together, they push default prose to the far edge of everyday writing. That may help explain why banning a handful of common words can leave the prose feeling stiff, why insisting on first-person conversational imitation can produce syntactic overshoot, and why a model reasoning at greater length may slip back into its habitual phrasing.
+      Taken together, the measurements do not support positing a machine dialect outside human language: character frequencies and adjacent pairs account for the $90\%$ compression ranking, long dependencies and low explicit conjunction rates occur within formal written Chinese, and single style instructions shift syntax back to or past the human baseline. The data instead point to <strong>simultaneous multi-dimensional concentration</strong>: default outputs jointly narrow semantic framing, concentrate local bigrams, lengthen dependency spans, and reduce explicit conjunctions in the same direction, placing the joint distribution at an extreme edge of everyday Q&amp;A prose. This aligns with why banning clichés (C1) avoids the syntactic overshoot seen under heavy conversational prompting (C3), and why enabling thinking pulls generation back toward default stylistic attractors.
     </p>
 
-    <h3>Limits and methodological checks</h3>
+    <h3>Methodological Checks and Limits</h3>
     <details class="appendix">
       <summary>1. Historical register and writing conditions</summary>
       <div class="app-body">
-        All human comparison answers came from Zhihu before 2020, and the news dictionaries used articles from 2005–2011. The models answered in a contemporary benchmark setting. The observed differences mix changes in register over time, community posting habits, and the effects of the test instructions. We cannot attribute the entire gap to the models themselves.
+        Human comparison texts come from pre-2020 Zhihu answers (and 2005–2011 THUCNews for news dictionaries), whereas model outputs were generated under contemporary benchmark prompts. Observed gaps inevitably mix temporal register drift, community conventions, and test-instruction effects with model behavior.
       </div>
     </details>
 
     <details class="appendix">
-      <summary>2. Reader sample and agreement</summary>
+      <summary>2. Reader sample size and inter-rater agreement</summary>
       <div class="app-body">
-        The Qualtrics study had five eligible readers and 90 non-duplicate judgments, with no example-only C2 condition. Within-reader agreement on retesting reached 80% (κ = 0.545), but agreement between readers on shared anchor items was low (α = 0.152). The correlations between syntax and readers across 24 questions (Stanza ρ = 0.568, spaCy ρ = 0.601) are exploratory.
+        The blinded Qualtrics study includes $5$ eligible readers and $90$ non-duplicate judgments (omitting C2). Within-reader retest agreement reached $80\%$ ($\kappa = 0.545$), but inter-reader agreement on shared anchor items was low (Krippendorff's $\alpha = 0.152$). The $24$-question syntax–reader correlations (Stanza $\rho = 0.568$, spaCy $\rho = 0.601$) are therefore exploratory.
       </div>
     </details>
 
     <details class="appendix">
-      <summary>3. A blinded parser audit of 60 sentences (480 judgments)</summary>
+      <summary>3. Model-assisted blind parser audit ($60$ sentences, $480$ judgments)</summary>
       <div class="app-body">
-        We conducted a model-assisted blind audit of 60 sentences: 20 human sentences and 10 from each of four model conditions. The audit did not use independent human expert annotations. Both parsers were highly accurate on light verbs and explicit conjunctions. Dependency direction and the span of prenominal modifiers were more error-prone in long conversational sentences.
-        <table class="mini">
+        We audited $60$ sentences ($20$ human, $10$ from each of four model conditions) via model-assisted blind review (not independent human linguist annotation). Both parsers were highly accurate on light verbs and explicit conjunctions, but error-prone on dependency direction and prenominal modifier spans in long conversational sentences:
+        <table class="data-table">
           <thead>
             <tr><th>Parser</th><th class="num">Dependency direction</th><th class="num">Light verbs</th><th class="num">Explicit conjunctions</th><th class="num">Prenominal modifier span</th></tr>
           </thead>
           <tbody>
-            <tr><td>Stanza (GSD-Simp charlm)</td><td class="num">37/60 (61.7%)</td><td class="num">60/60 (100.0%)</td><td class="num">60/60 (100.0%)</td><td class="num">34/60 (56.7%)</td></tr>
-            <tr><td>spaCy (zh_core_web_md)</td><td class="num">26/60 (43.3%)</td><td class="num">59/60 (98.3%)</td><td class="num">58/60 (96.7%)</td><td class="num">40/60 (66.7%)</td></tr>
+            <tr><td>Stanza (<code>GSD-Simp charlm</code>)</td><td class="num">$37/60\;(61.7\%)$</td><td class="num">$60/60\;(100.0\%)$</td><td class="num">$60/60\;(100.0\%)$</td><td class="num">$34/60\;(56.7\%)$</td></tr>
+            <tr><td>spaCy (<code>zh_core_web_md</code>)</td><td class="num">$26/60\;(43.3\%)$</td><td class="num">$59/60\;(98.3\%)$</td><td class="num">$58/60\;(96.7\%)$</td><td class="num">$40/60\;(66.7\%)$</td></tr>
           </tbody>
         </table>
-        Stanza sometimes split compound nouns such as <span lang="zh">共同体、创造者、研究生、疏离感</span> (“community,” “creator,” “graduate student,” and “sense of alienation”) into a stem and a PART tag, causing it to miss some long modifiers. spaCy occasionally treated a question mark as ROOT or split words incorrectly. Four sentences contained residual subheadings or captions joined by spaces. Agreement between parsers helps rule out failures peculiar to one tool, but shared measurement bias remains possible.
+        Stanza sometimes split compound nouns such as <span lang="zh-CN">共同体、创造者、研究生、疏离感</span> into stem + <code>PART</code>, undercounting long modifiers; spaCy occasionally tagged question marks as <code>ROOT</code> or mis-segmented words; $4$ sentences contained residual space-joined subheadings or captions. Dual-parser agreement rules out single-tool bugs but does not eliminate shared measurement bias.
       </div>
     </details>
 
     <details class="appendix">
-      <summary>4. Which models does the thinking-mode result cover?</summary>
+      <summary>4. Model coverage of the thinking-mode rebound</summary>
       <div class="app-body">
-        So far, the paired C2–C4 experiment covers only DeepSeek V4.1 Flash on the 160-question pool. Fourteen questions lacked a match, and 62 of the 146 matched pairs required a retry. The 84 pairs with no retries reproduced a rebound of similar size. Whether Gemini or other reasoning models show a comparable effect remains an open question.
+        The paired C2–C4 toggle currently covers only <code>DeepSeek V4.1 Flash</code> across $160$ questions ($14$ unpaired; $62$ of $146$ matched pairs required a retry, with the $84$ zero-retry pairs reproducing the same rebound magnitude). Whether Gemini or other reasoning models exhibit comparable rebounds remains to be tested symmetrically.
       </div>
     </details>
+
+    <h2 id="sec-refs">References</h2>
+    <ol class="references">
+      <li id="ref-1">Benedetto, D., Caglioti, E., &amp; Loreto, V. (2002). Language Trees and Zipping. <em>Physical Review Letters</em>, 88(4), 048702. <a href="https://doi.org/10.1103/PhysRevLett.88.048702">doi:10.1103/PhysRevLett.88.048702</a>.</li>
+      <li id="ref-2">Berchtold, M., Mitrovic, S., Andreoletti, D., Puccinelli, D., &amp; Ayoub, O. (2024). Detecting ChatGPT-Generated Text with GZIP-KNN: A No-Training, Low-Resource Approach. <em>ICNLSP 2024</em>. <a href="https://aclanthology.org/2024.icnlsp-1.4/">aclanthology.org/2024.icnlsp-1.4</a>.</li>
+      <li id="ref-3">Hadad, O., Loru, E., Nudo, J., Di Marco, N., Cinelli, M., &amp; Quattrociocchi, W. (2026). The Statistical Signature of LLMs. <a href="https://arxiv.org/abs/2602.18152">arXiv:2602.18152</a>.</li>
+      <li id="ref-4">Zhu, J., Wang, M., Yang, E., Nie, J., Wang, Y., Yue, Y., &amp; Yang, L. (2023). A Comparative Study of Language between Artificial Intelligence and Human: A Case Study of ChatGPT. <em>CCL 2023</em>. <a href="https://aclanthology.org/2023.ccl-1.46/">aclanthology.org/2023.ccl-1.46</a>.</li>
+      <li id="ref-5">Muñoz-Ortiz, A., Gómez-Rodríguez, C., &amp; Vilares, D. (2024). Contrasting Linguistic Patterns in Human and LLM-Generated News Text. <em>Artificial Intelligence Review</em>, 57, 265. <a href="https://arxiv.org/abs/2308.09067">arXiv:2308.09067</a>.</li>
+      <li id="ref-6">Reinhart, A., Markey, B., Laudenbach, M., Pantusen, K., Yurko, R., Weinberg, G., &amp; Brown, D. W. (2025). Do LLMs write like humans? Variation in grammatical and rhetorical styles. <em>PNAS</em>, 122(8), e2422455122. <a href="https://doi.org/10.1073/pnas.2422455122">doi:10.1073/pnas.2422455122</a>.</li>
+      <li id="ref-7">Zamaraeva, O., Flickinger, D., Bond, F., &amp; Gómez-Rodríguez, C. (2025). Comparing LLM-generated and human-authored news text using formal syntactic theory. <em>ACL 2025</em>. <a href="https://aclanthology.org/2025.acl-long.443/">aclanthology.org/2025.acl-long.443</a>.</li>
+      <li id="ref-8">Yang, Q., Luo, Z., Mao, Z., Wu, Z., Cheng, X., &amp; Chen, H. (2026). C-HAT-Bench: Benchmarking Chinese AI-Text Detection Beyond Fully Generated Text. <a href="https://arxiv.org/abs/2609.32770">arXiv:2609.32770</a>.</li>
+    </ol>
   </div>
 </article>

@@ -1,12 +1,7 @@
 .toggle-group { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
-.toggle-btn { cursor: pointer; background: var(--surface); color: var(--ink); border: 0; font: 500 13px/1.5 var(--sans); padding: 6px 13px; }
+.toggle-btn { cursor: pointer; background: var(--surface); color: var(--ink); border: 0; font: 500 13px/1.45 var(--sans); padding: 5px 12px; }
 .toggle-btn.active { background: var(--accent); color: var(--surface); }
-.appendix { border-top: 1px solid var(--border); padding-block: 14px; }
-.appendix summary { color: var(--accent); font-weight: 600; cursor: pointer; }
-.app-body { margin-top: 12px; overflow-x: auto; font-size: 15px; color: var(--ink-soft); }
-.mini { width: 100%; border-collapse: collapse; margin-block: 12px; font-size: 13.5px; background: var(--surface); border: 1px solid var(--border); }
-.mini th, .mini td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; }
-.mini th { background: var(--surface-warm); font-weight: 600; color: var(--ink); }
-.mini .num { text-align: right; font-variant-numeric: tabular-nums; }
-.excerpt-foot .pos { color: var(--accent); }
-.excerpt-foot .neg { color: var(--comparison); }
+.appendix { border-top: 1px solid var(--border); padding-block: 12px; }
+.appendix summary { color: var(--ink); font-weight: 600; cursor: pointer; font-size: 15px; }
+.app-body { margin-top: 10px; overflow-x: auto; font-size: 14.5px; line-height: 1.72; color: var(--ink-soft); }
+.app-body table { margin-block: 12px; }
