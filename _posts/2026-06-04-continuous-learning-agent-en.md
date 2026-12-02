@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "From External Memory to Fast and Slow Learning: Architectural Notes on Continual Learning Personal Agents"
+title: "From External Memory to Fast and Slow Learning: Notes on Continual Learning Personal Agents"
 date: 2026-06-04 12:00:00 +0800
 lang: en
 other_lang: zh-CN
@@ -8,107 +8,82 @@ translation: /2026/06/04/continuous-learning-agent.html
 translation_label: 中文版
 topic: Agent memory
 subject: "Reading notes · Agents & continual learning"
-description: Synthesizing external procedural memory (XSkill), streaming memory erosion (Faulty Memory), and fast-slow post-training (FST) into a layered personal-agent proposal and open research questions.
+description: Reading notes on XSkill, Faulty Memory, and Learning, Fast and Slow—why external agent memory degrades under continuous updates, and an architecture sketch pairing a fast harness with a slow on-device model.
 deck: >-
-  Synthesizing three 2026 papers—XSkill, Faulty Memory, and Fast-Slow Training—against prior complementary learning systems and fast-weights literature to outline a layered fast–slow personal agent design and its open problems.
+  Notes after reading XSkill, Faulty Memory, and Learning, Fast and Slow: why LLM-updated external memories erode under streaming updates, and a personal-agent sketch pairing a fast external harness with a slow on-device personalization layer.
 ---
 
-<details class="toc">
-  <summary>Table of Contents</summary>
-  <ul>
-    <li><a href="#sec-background">1. Problem Framing and Prior Lineage</a></li>
-    <li><a href="#sec-papers">2. Constraints from Three Recent Papers</a>
-      <ul>
-        <li><a href="#sec-xskill">2.1 XSkill: Procedural Experience and Skill Libraries</a></li>
-        <li><a href="#sec-faulty">2.2 Faulty Memory: Erosion Under Continuous Summarization</a></li>
-        <li><a href="#sec-fst">2.3 FST: Co-Optimizing Fast Context and Slow Parameters</a></li>
-      </ul>
-    </li>
-    <li><a href="#sec-tension">3. The Core Trade-Off: Compression Is Necessary, Yet LLM Abstraction Is Lossy</a></li>
-    <li><a href="#sec-proposal">4. Conceptual Proposal: A Fast–Slow Dual System with Cloud–Device Collaboration</a></li>
-    <li><a href="#sec-questions">5. Open Research Questions</a></li>
-    <li><a href="#sec-refs">References</a></li>
-  </ul>
-</details>
+I recently read three papers on continual learning and agent memory:
 
-A long-lived personal AI agent needs to accumulate user preferences, project context, and tool-use procedures across tasks rather than restarting from scratch in every session. This problem connects to a long lineage across neuroscience and machine learning: Complementary Learning Systems theory (CLS; [McClelland et al., 1995](#ref-1)) separates fast episodic encoding in the hippocampus from slow structured consolidation in the neocortex, and fast-weights architectures ([Hinton & Plaut, 1987](#ref-2); [Ba et al., 2016](#ref-3)) study multi-timescale neural memory. In LLM agents, earlier systems explored parameter-free adaptation via episodic reflection buffers (Reflexion; [Shinn et al., 2023](#ref-4)), executable code skill libraries (Voyager; [Wang et al., 2023](#ref-5)), and hierarchical virtual context paging (MemGPT; [Packer et al., 2023](#ref-6)).
+- [XSkill](https://arxiv.org/abs/2603.12056): accumulates procedural experience and reusable skills externally in multimodal agents.
+- [Faulty Memory](https://arxiv.org/abs/2605.12978): evaluates continuous LLM summarization of external memory and shows systematic degradation under streaming updates.
+- [Learning, Fast and Slow (FST)](https://arxiv.org/abs/2605.12484): co-optimizes context as fast weights and model parameters as slow weights during continual post-training.
 
-These notes synthesize three 2026 papers—[XSkill](#ref-7) (external procedural experience and skills), [Faulty Memory](#ref-8) (degradation under streaming memory consolidation), and [Learning, Fast and Slow (FST)](#ref-9) (fast-context and slow-parameter co-optimization)—to clarify the boundary of non-parametric memory. Building on those constraints, I outline an **untested conceptual architecture** pairing a fast external harness with a low-frequency on-device adaptation layer and a cloud auditor/teacher, followed by five open research questions.
+Fast–slow memory splits and external agent memories have earlier roots in neuroscience and prior agent systems, while these three recent papers highlight the core engineering constraints for a long-lived personal agent. These notes summarize the constraints from each paper, then outline an **untested architectural sketch**—combining a fast external harness, a low-frequency on-device adaptation layer, and a cloud auditor/teacher—along with five concrete problems to solve.
 
-<h2 id="sec-background">1. Problem Framing and Prior Lineage</h2>
+## 1. Limits of Pure Parameter Updates and Pure External Memory
 
-Current LLM agents perform well on isolated tasks—reading codebases, calling tools, and running multi-step workflows—yet operate largely statelessly across sessions. Two straightforward adaptation routes carry opposite failure modes:
+Modern AI agents read code, invoke tools, and execute multi-step workflows within a single session. Once a session ends, however, the system resets to a stateless default and repeats the same exploration or mistakes next time. Two straightforward ways to add long-term adaptation carry opposite failure modes:
 
-- **Frequent parameter updates:** expensive, hard to audit or roll back, and prone to catastrophic forgetting and behavioral drift.
-- **Purely external context and memory (the harness):** cheap, editable, and auditable, but bounded by context length, retrieval quality, and summarization fidelity.
+- **Frequent parameter updates:** costly to run, difficult to audit or roll back, and prone to forgetting and behavioral drift.
+- **Purely external context and memory stores:** inexpensive, editable, and easy to roll back, yet constrained by context windows, retrieval noise, and the quality of automated summarization.
 
-The central design question is therefore not whether to update parameters or maintain external memory exclusively, but how to partition fast, reversible adaptation from slow, verified internalization.
+The core design problem is dividing labor: deciding which adaptations should stay fast and reversible outside the model, and which stable long-term habits merit slow, audited updates inside model weights.
 
-<h2 id="sec-papers">2. Constraints from Three Recent Papers</h2>
+## 2. Constraints from the Three Papers
 
-<h3 id="sec-xskill">2.1 XSkill: Procedural Experience and Skill Libraries</h3>
+### 1. XSkill: Splitting Procedural Knowledge into Experience and Skills
 
-[Jiang et al. (2026)](#ref-7) introduce XSkill for multimodal tool-using agents. Keeping model weights frozen, the system distills past execution trajectories into two distinct granularities of procedural knowledge: local, context-sensitive **experience** (e.g., brighten dark images or crop small objects before searching) and structured, task-level **skills** (reusable multi-step tool workflows).
+[XSkill](https://arxiv.org/abs/2603.12056) studies multimodal tool-using agents whose main bottleneck is unstable tool orchestration rather than missing tools. Keeping model weights frozen, XSkill extracts two granularities of external procedural knowledge from past trajectories: **experience** captures local situational lessons (such as brightening dark images or cropping small targets before searching), while **skills** capture reusable task-level workflows (such as locating, cropping, image search, and web synthesis).
 
-Three architectural choices stand out: (1) **visual grounding**, extracting lessons from image observations alongside tool outcomes rather than text logs alone; (2) **retrieval-then-adaptation**, rewriting retrieved knowledge to match the current image and query instead of pasting static templates; and (3) **separation of execution and knowledge management**, allowing a stronger model to curate trajectories while the execution model stays lightweight. XSkill shows that external procedural memory can stabilize tool orchestration without weight updates.
+Three engineering choices stand out in XSkill:
 
-<h3 id="sec-faulty">2.2 Faulty Memory: Erosion Under Continuous Summarization</h3>
+- **Visual grounding:** lessons are tied to visual observations rather than text logs alone.
+- **Retrieval-then-adaptation:** retrieved rules are rewritten for the current image and question instead of pasted as rigid templates.
+- **Decoupled execution and curation:** a stronger model can reflect on trajectories and maintain the external knowledge store.
 
-[Zhang et al. (2026)](#ref-8) establish a critical failure mode of LLM-driven external memory. Distinguishing raw **episodic memory** (full task trajectories, tool calls, and feedback) from LLM-summarized **abstract memory** (compressed lessons or rules), the paper shows that continuous rewriting degrades memory quality over time:
+XSkill shows that external stores can accumulate procedural “how-to” knowledge without updating weights, not just retrieve static reference documents.
 
-- Even when constructing memory from **ground-truth solutions** to ARC-AGI problems that the base model can already solve without memory, streaming consolidation causes performance to decline below the no-memory baseline.
-- **Update schedule matters:** streaming batch updates and heterogeneous task mixes erode memory far faster than offline, task-grouped consolidation—yet deployed personal agents operate natively in streaming, heterogeneous environments.
-- Retaining raw episodes as in-context demonstrations frequently matches or outperforms abstracted memory. The authors trace failures to **incorrect grouping** (merging structurally distinct tasks), **overgeneralization** (dropping applicability conditions), and **narrow-sample overfitting** (treating coincidental features as general laws).
+### 2. Faulty Memory: Continuous Summarization Erodes External Memory
 
-The takeaway is that an external memory store cannot operate as an unconstrained, self-overwriting summary bank; raw episodes must remain first-class evidence, and abstraction must be gated and reversible.
+[Faulty Memory](https://arxiv.org/abs/2605.12978) tests what happens when an LLM continuously compresses and rewrites external text memory. The paper separates **episodic memory** (raw trajectories, actions, errors, and feedback) from **abstract memory** (rules or lessons synthesized by an LLM across multiple episodes). Under streaming consolidation, abstract memory utility often rises briefly and then declines, eventually falling below a no-memory baseline.
 
-<h3 id="sec-fst">2.3 FST: Co-Optimizing Fast Context and Slow Parameters</h3>
+The sharpest counterexample appears on ARC-AGI. Even when the memory store is built from **ground-truth solutions** to tasks the base model could already solve, streaming consolidation introduces errors on those exact problems. Streaming batches and mixed task types erode memory much faster than offline, task-grouped consolidation—yet deployed personal agents operate precisely in streaming, heterogeneous environments. In multiple comparisons, retaining raw trajectories directly as in-context exemplars matches or beats abstract memory. The authors trace this failure to three causes: **incorrect grouping**, **overgeneralization** (dropping applicability conditions), and **narrow-sample overfitting**. Raw episodic memory therefore needs to remain first-class evidence, and abstraction writes need explicit gating and rollback.
 
-[Tiwari et al. (2026)](#ref-9) study continual post-training rather than deployed agent memory, but introduce a directly transferable abstraction: model weights act as **slow weights** (updated via RL; durable yet costly), while prompts and textual scaffolds act as **fast weights** (updated via prompt optimization such as GEPA). Co-evolving both across sequential tasks lets context absorb task-specific shifts so parameters move less from the base model, preserving plasticity and reducing forgetting.
+### 3. FST: Extending “Fast and Slow Weights” to the Agent Harness
 
-Extending this framing from a single prompt to an agent system, the entire external **harness**—episodic logs, gated skills, tool policies, retrievers, workflows, and evaluation rubrics—serves as the fast-learning channel.
+[FST](https://arxiv.org/abs/2605.12484) studies continual LLM post-training rather than deployed agents, yet offers a clean abstraction: model parameters act as **slow weights** and prompts or context act as **fast weights** co-evolving across sequential tasks. Letting context absorb part of task adaptation keeps parameters closer to the base model, preserving plasticity and reducing forgetting.
 
-<h2 id="sec-tension">3. The Core Trade-Off: Compression Is Necessary, Yet LLM Abstraction Is Lossy</h2>
+Applied to an agent system, the fast channel expands beyond a single prompt to the entire **external harness** wrapping the model—episodic logs, gated skills, tool policies, retrievers, workflows, and evaluation rules.
 
-Together, these papers highlight a structural bottleneck: keeping every raw trajectory forever breaks context, retrieval, and privacy budgets, while asking current LLMs to compress trajectories continuously into abstract rules triggers the erosion documented by [Zhang et al. (2026)](#ref-8). A single memory tier cannot simultaneously provide high-fidelity traceability, compact reuse, and long-term stability.
+## 3. Core Tension and a Three-Tier Split
 
-The table below outlines a three-tier decomposition (a conceptual design hypothesis rather than an evaluated system):
+Taken together, the three papers expose a direct tension for continual personal agents: keeping all raw trajectories forever exceeds context limits, increases retrieval noise, and raises privacy risks, while asking current LLMs to summarize continuously triggers memory erosion.
+
+Rather than choosing one extreme, one approach is to separate memory and adaptation into three tiers by update speed and reliability (a personal design sketch, not an evaluated system):
 
 | Tier | Substrate | Update cadence | Primary role | Primary failure risk |
 |---|---|---|---|---|
-| Tier 1: Episodic evidence | Raw trajectories & explicit feedback logs | Append per interaction | Preserve verifiable provenance and in-context exemplars | Unbounded growth, retrieval noise, storage/privacy cost |
-| Tier 2: Gated abstraction (fast system) | Agent harness (experience, skills, preferences, workflows) | Gated on repeated evidence & validation | Low-cost, editable, rollbackable short-term adaptation | Misgrouping, overgeneralization, stale rules |
-| Tier 3: Long-term internalization (slow system) | On-device small model or local personalized adapter | Low-frequency offline cycles | Consolidate stable user style, privacy routing, and context assembly | Overfitting transient habits, forgetting, auditing difficulty |
+| Tier 1: Episodic evidence | Raw trajectories & explicit feedback logs | Append per interaction | Verifiable provenance and in-context exemplars | Unbounded growth and retrieval noise |
+| Tier 2: Gated abstraction (fast system) | Agent harness (experience, skills, preferences, workflows) | Updated after repeated evidence & validation | Low-cost, editable, rollbackable short-term adaptation | Misgrouping, overgeneralization, stale rules |
+| Tier 3: Long-term internalization (slow system) | On-device small model or local personalized adapter | Low-frequency offline cycles | Consolidate durable user style, privacy routing, and context assembly | Overfitting transient feedback, forgetting, auditing difficulty |
 
-<h2 id="sec-proposal">4. Conceptual Proposal: A Fast–Slow Dual System with Cloud–Device Collaboration</h2>
+## 4. Sketch: A Fast–Slow Dual System with Cloud–Device Collaboration
 
-Drawing on these constraints, one candidate architecture for personal agents separates roles across three components (all stated as working design hypotheses):
+Following this three-tier split, a personal agent can divide responsibilities across three modules:
 
-1. **Fast system (agent harness) for short-term adaptation and evidence governance:** stores raw episodic traces, explicit user corrections, and transient preferences; promotes lessons into reusable skills only after repeated evidence with clear applicability conditions, retaining provenance links for deletion or rollback.
-2. **Slow system (on-device small model / local adapter) for low-frequency personalization and privacy boundaries:** rather than attempting to compress a general frontier model onto a device without capability loss, the local model specializes in user-specific tasks—deciding what private local context should not leave the device, assembling concise user-aligned prompts for cloud calls, and adapting final responses to user style.
-3. **Cloud frontier model as complex reasoner and offline auditor:** handles hard reasoning tasks and periodically audits desensitized, stable patterns to construct training examples, counterexamples, and compact validation suites for low-frequency on-device updates—deploying updates only if validation passes, and rolling back otherwise.
+1. **Fast system (agent harness) for short-term adaptation and evidence management:** the harness logs raw episodic memory and explicit user corrections during daily use. It promotes a pattern into editable experience or skills only after repeated evidence, clear applicability conditions, and validation, keeping source pointers so entries can be deleted or rolled back.
+2. **Slow system (on-device small model / local adapter) for low-frequency personalization and privacy routing:** the local model does not try to replace a frontier cloud model at smaller scale; instead, it specializes in one user. It filters sensitive local context before cloud calls, assembles concise prompts reflecting user preferences, and adapts cloud outputs to the user's style.
+3. **Cloud large model for complex reasoning and offline auditing:** the cloud model handles difficult reasoning tasks and periodically audits desensitized stable patterns to build preference data, counterexamples, and compact validation sets for updating the on-device adapter. Updated adapters deploy only if they pass local validation and roll back otherwise.
 
-This split aims to avoid both unbounded, eroding text memory and frequent, unaudited weight updates. However, migration thresholds, privacy-preserving desensitization loss, and synthetic-data bias remain open empirical challenges rather than solved engineering details.
+This division aims to avoid both unbounded, eroding text memory and frequent, unaudited weight changes. Migration thresholds from logs to local parameters, information loss during desensitization, and bias in cloud-generated training data remain untested hypotheses.
 
-<h2 id="sec-questions">5. Open Research Questions</h2>
+## 5. Five Open Problems
 
-Turning this architecture into a testable research program requires addressing five concrete questions:
+Turning this sketch into a testable system requires solving five concrete problems:
 
-1. **Memory governance:** What retention, expiration, and deduplication policies prevent incorrect grouping and narrow-sample overfitting ([Zhang et al., 2026](#ref-8)) under heterogeneous streaming interactions?
-2. **Abstraction gating:** Under what statistical or structural consistency criteria should the system refuse to summarize and keep raw episodes instead?
-3. **Fast–slow migration boundary:** Which user patterns should remain permanently editable in the external harness versus migrating into on-device weights?
-4. **Privacy-preserving cloud–device distillation:** How can a cloud teacher audit patterns and generate training data without exposing raw private logs or introducing synthetic-data degradation?
-5. **Auditable evaluation and rollback:** After an on-device adapter update, how can a compact personal evaluation set reliably distinguish durable personalization gains from overfitting to recent feedback?
-
-<h2 id="sec-refs">References</h2>
-
-1. <span id="ref-1"></span>McClelland, J. L., McNaughton, B. L., & O'Reilly, R. C. (1995). Why there are complementary learning systems in the hippocampus and neocortex: Insights from the successes and failures of connectionist models of learning and memory. *Psychological Review*, 102(3), 419–457.
-2. <span id="ref-2"></span>Hinton, G. E., & Plaut, D. C. (1987). Using fast weights to deblur old memories. *Proceedings of the 9th Annual Conference of the Cognitive Science Society*, 177–186.
-3. <span id="ref-3"></span>Ba, J., Hinton, G. E., Mnih, V., Leibo, J. Z., & Ionescu, C. (2016). Using Fast Weights to Attend to the Recent Past. *NeurIPS 2016*. [arXiv:1610.06258](https://arxiv.org/abs/1610.06258).
-4. <span id="ref-4"></span>Shinn, N., Cassano, F., Gopinath, A., Narasimhan, K., & Yao, S. (2023). Reflexion: Language Agents with Verbal Reinforcement Learning. *NeurIPS 2023*. [arXiv:2303.11366](https://arxiv.org/abs/2303.11366).
-5. <span id="ref-5"></span>Wang, G., Xie, Y., Jiang, Y., Mandlekar, A., Xiao, C., Zhu, Y., Fan, L., & Anandkumar, A. (2023). Voyager: An Open-Ended Embodied Agent with Large Language Models. [arXiv:2305.16291](https://arxiv.org/abs/2305.16291).
-6. <span id="ref-6"></span>Packer, C., Wooders, S., Lin, K., Fang, V., Patil, S. G., Stoica, I., & Gonzalez, J. E. (2023). MemGPT: Towards LLMs as Operating Systems. [arXiv:2310.08560](https://arxiv.org/abs/2310.08560).
-7. <span id="ref-7"></span>Jiang, G., Su, Z., Qu, X., & Fung, Y. R. (2026). XSkill: Continual Learning from Experience and Skills in Multimodal Agents. [arXiv:2603.12056](https://arxiv.org/abs/2603.12056).
-8. <span id="ref-8"></span>Zhang, D., Lin, Y., Wu, Z., Sun, Y., Li, B., Li, D., & Peng, H. (2026). Useful Memories Become Faulty When Continuously Updated by LLMs. [arXiv:2605.12978](https://arxiv.org/abs/2605.12978).
-9. <span id="ref-9"></span>Tiwari, R., Sareen, K., Agrawal, L. A., Gonzalez, J. E., Zaharia, M., Keutzer, K., Dhillon, I. S., Agarwal, R., & Khatri, D. (2026). Learning, Fast and Slow: Towards LLMs That Adapt Continually. [arXiv:2605.12484](https://arxiv.org/abs/2605.12484).
-{: .references}
+1. **Memory governance:** What retention, expiration, and deduplication policies curb incorrect grouping and narrow-sample overfitting under heterogeneous streaming tasks?
+2. **Abstraction gating:** Under what criteria should the system refuse to summarize and retain raw episodic memory instead?
+3. **Fast–slow boundary:** Which user habits should remain permanently editable in the external harness, and which durable patterns belong inside on-device parameters?
+4. **Privacy-preserving cloud–device distillation:** How can a cloud model audit patterns and generate training examples without seeing raw private logs or introducing synthetic-data bias?
+5. **Lightweight evaluation and rollback:** After an on-device adapter updates, how can a compact personal validation set separate durable personalization gains from overfitting recent feedback?

@@ -5,84 +5,136 @@ date: 2026-11-27 18:00:00 +0800
 hidden: true
 lang: zh-CN
 topic: 多模态模型
-subject: "Empirical Study · 多模态物理表征"
+subject: "Research Blog · 多模态物理表征"
 other_lang: en
 translation: /2026/11/27/cross-modal-physical-memory-en.html
 translation_label: English version
 deck: >-
-  在 Falling Tower 静态积木塔稳定性任务上，我们通过三轮受控实验评估纯视觉编码器（DINOv2-L）向多模态大模型的免训练线性注入，并在 Qwen2.5-VL-7B、Qwen3.5-4B 与 Gemma-4-E4B-it 上对照浅中层线性探针、单步零样本输出与原生思考模式。
+  在 Falling Tower 静态积木塔稳定性任务上，通过三组对照实验检验多模态大模型的内部物理线索、跨模态免训练线性注入与原生思考模式：内部浅中层已保留高可分特征，但无监督线性注入、问法改写与原生思考模式均未能稳定改善零样本判断。
 ---
 
 <details class="toc">
   <summary>目录</summary>
   <ul>
-    <li><a href="#sec-setup">1. 任务设置、数据划分与评价指标</a></li>
-    <li><a href="#sec-round1">2. 首轮探索：视觉前端并非主要瓶颈</a></li>
-    <li><a href="#sec-holdout">3. 协议校准与锁定保留集确认（DINOv2-L → Qwen2.5-VL-7B）</a></li>
-    <li><a href="#sec-2026">4. 跨代跨家族检验（Qwen3.5-4B 与 Gemma-4-E4B-it）</a>
-      <ul>
-        <li><a href="#sec-direct">4.1 单步零样本输出与线性探针对照</a></li>
-        <li><a href="#sec-thinking">4.2 原生思考模式</a></li>
-      </ul>
-    </li>
-    <li><a href="#sec-methods">5. 方法学细节、真实照片迁移与证据边界</a></li>
-    <li><a href="#sec-literature">6. 与近期文献的对照与小结</a></li>
-    <li><a href="#sec-refs">References</a></li>
+    <li><a href="#sec-setup">实验设置与评价口径</a></li>
+    <li><a href="#sec-exp1">实验一：浅中层已保留稳定性线索，差距在单步零样本读出</a></li>
+    <li><a href="#sec-exp2">实验二：DINOv2 到 Qwen 的免训练线性注入</a></li>
+    <li><a href="#sec-exp3">实验三：原生思考模式与真实 3D 打印照片迁移</a></li>
+    <li><a href="#sec-limits">评测注意事项、局限与相关工作</a></li>
   </ul>
 </details>
 
 <article>
   <div class="prose">
     <p>
-      独立训练的神经网络之间能否通过轻量变换互通内部表征，此前已有持续研究，包括模型拼接（model stitching；<a class="cite" href="#ref-1">Lenc &amp; Vedaldi, 2015</a>；<a class="cite" href="#ref-2">Bansal et al., 2021</a>）、基于锚点的零样本相对表征与闭式语义对齐（<a class="cite" href="#ref-3">Moschella et al., 2023</a>；<a class="cite" href="#ref-4">Maiorca et al., 2023</a>）、无配对嵌入空间翻译（<code>vec2vec</code>；<a class="cite" href="#ref-5">Jha et al., 2025</a>），以及面向大语言模型残差流的线性特征拼接（<a class="cite" href="#ref-6">Chen et al., 2025</a>）。沿着这一谱系，<em>Plato's Key</em>（<a class="cite" href="#ref-7">Cheng et al., 2026</a>）在 12 个开源大语言模型的单 token 事实召回任务上进一步检验了零训练功能互换：仅用不到 $5{,}000$ 条共享事实闭式求解正交 Procrustes 旋转与全局范数缩放，跨模型转移准确率中位数达到 $41\%$（同模型状态互换参照为 $55\%$），并在接收模型原本答错、但权重中可验证存在的事实（dark memories）上恢复了 $18\%$（各对照组均 $\le 1.1\%$）。
+      神经网络模型拼接与跨空间语义对齐已有多年研究（如 <a href="https://arxiv.org/abs/2311.00664">Maiorca et al., 2023</a>；<a href="https://arxiv.org/abs/2506.06609">Chen et al., 2025</a>）。在此基础上，Stanford Hazy Research 的 <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key"><em>Plato's Key</em></a>（Cheng et al., 2026）在 $12$ 个开源大语言模型的单 token 事实召回任务上展示了免训练状态互换。作者用不到 $5{,}000$ 条共享事实闭式求解正交 Procrustes 旋转与全局缩放，把供体模型的内部查询状态写入接收模型，转移准确率中位数达到 $41\%$（同模型互换参照为 $55\%$）。这套映射还恢复了 $18\%$ 接收模型原本答错、但权重中实际存有的事实（各项对照均 $\le 1.1\%$）。
     </p>
     <p>
-      本文检验上述免训练线性状态注入能否迁移到跨模态静态物理判断任务。之所以考察“纯视觉自监督编码器 $\to$ 多模态大模型（VLM）”，有两项直接的既有文献依据：第一，在静态刚体稳定性基准 Falling Tower（<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>）上，零样本 CoT 的 GPT-4o 与 Gemini 1.5 Pro 在模拟集上的准确率分别为 $59.6\%$ 与 $60.5\%$（该论文自然测试集正负类比约为 $62.9\% / 37.1\%$，人类在 $50$ 题子集上为 $89.0\%$）；在更复杂的动态直觉物理基准 IntPhys 2（<a class="cite" href="#ref-9">Bordes et al., 2025</a>）上，多数 VLM 也接近 $50\%$ 随机水平。第二，<a class="cite" href="#ref-10">Tong et al. (2024)</a> 发现依赖图文对比预训练的 CLIP 视觉编码器存在系统性视觉盲区（CLIP-blind pairs），引入无语言监督的 DINOv2 特征可显著改善基础视觉判别；而 <a class="cite" href="#ref-11">Fu et al. (2025)</a> 则指出 VLM 往往未能充分利用其视觉表征中本来保留的信息。因此，一个具体的可检验问题是：在 Falling Tower 上，通过闭式线性映射将 <code>DINOv2-L</code> 特征注入冻结的 VLM 中间层，能否传递有效稳定性信号并纠正零样本误判；如果不能，限制究竟来自视觉表征、跨模态几何差异，还是下游读出机制？
+      上述结果引出一个具体问题：同样的免训练线性注入能否迁移到多模态物理稳定性判断上？在静态积木塔基准 <a href="https://arxiv.org/abs/2412.08619">Falling Tower</a>（Balazadeh et al., 2025）上，零样本思维链（CoT）的 GPT-4o 与 Gemini 1.5 Pro 在模拟集上的准确率仅为 $59.6\%$ 与 $60.5\%$，而人类在 $50$ 题子集上达到 $89.0\%$。另一方面，<a href="https://arxiv.org/abs/2401.06209">Tong et al. (2024)</a> 发现，经过图文对比预训练的视觉编码器存在系统性视觉盲区，而无语言监督的 DINOv2 特征有助于弥补细粒度视觉判别。因此，我们检验能否通过闭式线性映射把纯视觉自监督模型 <code>DINOv2-L</code> 的特征注入冻结的多模态大模型（VLM），从而改善零样本物理稳定性判断。
     </p>
     <p>
-      下文记录三轮连续实验：首轮探索与严格锁定 $600$ 座保留集的确认实验（<code>DINOv2-L</code> $\to$ <code>Qwen2.5-VL-7B-Instruct</code>），以及在两款 2026 年原生多模态与思考模型（<code>Qwen/Qwen3.5-4B</code> 与 <code>google/gemma-4-E4B-it</code>）上的跨代跨家族对照。所有结论均严格限定于本任务设置与数据划分。
-    </p>
-
-    <h2 id="sec-setup">1. 任务设置、数据划分与评价指标</h2>
-    <p>
-      全部模拟样本取自 Falling Tower 官方数据集（<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>），共 $4{,}864$ 座由 $2\text{–}4$ 块几何积木堆叠而成的模拟塔，模型仅接收重力释放前的初始 RGB 图像（缩放至 $336 \times 336$）。我们按塔高对稳定（$y = 0$）与失稳（$y = 1$）进行 $1{:}1$ 平衡抽样，划分出场景 ID 与图像 SHA-256 完全互斥的三组数据：
+      我们在 Falling Tower 上测试了 <code>DINOv2-L</code>、<code>Qwen2.5-VL-7B</code>、<code>Qwen3.5-4B</code> 与 <code>Gemma-4-E4B-it</code>，通过三组对照实验得到三个主要结果：
     </p>
     <ul>
-      <li><strong>校准集（<code>cal</code>，$n = 1{,}200$）</strong>：唯一用于拟合跨模型线性映射与全部冻结线性探针（<code>StandardScaler + LogisticRegression(solver='liblinear')</code>）。</li>
-      <li><strong>验证集（<code>val</code>，$n = 500$）</strong>：用于首轮评估、层位选择、问法比较与阶段 2 探索。原生思考模式评测从 <code>val</code> 中按塔高与标签确定性分层抽取 $n = 100$ 的均衡子集（<code>val_100</code>；$2/3/4$ 块塔各含 $21/16/13$ 对正负样本）。</li>
-      <li><strong>锁定保留集（<code>test_holdout</code>，$n = 600$）</strong>：仅在阶段 1 完成验证锁（SHA-256 锁定层位、强度与统计口径）后一次性开启；阶段 2 禁止触碰。</li>
-      <li><strong>真实照片迁移集（<code>real</code>，$n = 20$）</strong>：官方提供的 3D 打印积木实拍图（$7$ 张同背景失稳、$7$ 张同背景稳定、$6$ 张异背景稳定），仅用于分布外诊断。</li>
+      <li><strong>VLM 浅中层已经保留稳定性线索</strong>：三款跨代 VLM 的内部线性探针均达到与 <code>DINOv2-L</code> 相当的水平，零样本误差并不源于视觉前端丢失信息。</li>
+      <li><strong>跨模态线性注入能传递信号，但不能纠正物理误判</strong>：<code>DINOv2-L</code> 到 <code>Qwen2.5-VL-7B</code> 的闭式映射存在明显的各向异性拉伸，且无监督配对映射无法提升准确率。</li>
+      <li><strong>开启原生思考模式未能缩小读出差距</strong>：两款 2026 年原生思考模型在生成思考链后，准确率与排序能力均未接近内部探针水平。</li>
     </ul>
-    <p>
-      在 Falling Tower 模拟数据中，仅按积木形状排列顺序取多数类即可达到 $78.8\%$ 准确率。为剥离这一统计捷径以及二分类提示词下的全局阈值偏置，所有实验除准确率外同步报告：（1）基于连续 logit 差值计算的 <strong>tie-aware AUROC</strong>（$0.5$ 为随机）；（2）<strong>同形状组内 AUROC</strong>（仅在积木形状序列完全一致的稳定与失稳样本对内比较排序）；（3）预测倒塌率、字面 <code>Yes</code> 率以及双向净变化。
-    </p>
 
-    <h2 id="sec-round1">2. 首轮探索：视觉前端并非主要瓶颈</h2>
+    <h2 id="sec-setup">实验设置与评价口径</h2>
     <p>
-      首轮实验将匹配图像的 <code>DINOv2-L/14</code> 末层 patch 均值特征经正交线性映射注入 <code>Qwen2.5-VL-7B-Instruct</code> 第 $16$ 层末位 prompt token 的隐藏状态（预设主比较为混合强度 $\alpha = 0.5$，采用最小二乘标量缩放）。在 $500$ 座验证塔上，原生零样本单步准确率为 $52.6\%$（$263/500$），注入后仍为 $52.6\%$（按标签分层配对 bootstrap $B = 10{,}000$，$95\%\text{ CI}\,[-1.0, +1.0]\text{ pp}$），与打乱图像配对（$52.4\%$）、随机正交矩阵（$52.8\%$）和均值注入（$53.2\%$）均无显著差异。全部 $24$ 组 $(\text{层位}, \alpha)$ 扫描经 Holm 校正后，无一同时优于打乱配对与随机正交对照；各层 Procrustes 中心化相对残差介于 $0.678\text{–}0.764$（<code>L16</code> 测试集为 $0.728$）。
-    </p>
-    <p>
-      但冻结全部模型权重，仅在校准集（$n = 1{,}200$）上给隐藏状态拟合逻辑回归线性探针，得到一组与“视觉前端丢失几何线索”相反的对照结果：
+      全部模拟样本取自 Falling Tower 官方数据集，共包含 $4{,}864$ 座 $2\text{–}4$ 块积木塔。模型只输入重力释放前的初始 RGB 帧，图像统一缩放至 $336 \times 336$。我们按塔高对稳定（$y = 0$）与倒塌（$y = 1$）做 $1{:}1$ 平衡抽样，划分出场景 ID 与图像 SHA-256 严格互斥的样本集：
     </p>
     <ul>
-      <li><strong><code>DINOv2-L</code> 末层 patch 均值探针</strong>：验证准确率 $83.8\%$（$419/500$），全体 $\text{AUROC} = 0.920$，同形状组内 $\text{AUROC} = 0.843$。</li>
-      <li><strong><code>Qwen2.5-VL-7B</code> 第 $16$ 层末位 token 探针</strong>：验证准确率 $84.4\%$（$422/500$），全体 $\text{AUROC} = 0.916$，同形状组内 $\text{AUROC} = 0.845$；在 Qwen 原生零样本答错的 $237$ 座塔上，探针准确率同样为 $84.4\%$（$200/237$）。</li>
-      <li><strong><code>Qwen2.5-VL-7B</code> 原生零样本直答（问法 <code>P0</code>）</strong>：验证准确率 $52.6\%$，全体 $\text{AUROC} = 0.501$，同形状组内 $\text{AUROC} = 0.552$。</li>
+      <li><strong>校准集（<code>cal</code>，$n = 1{,}200$）</strong>：唯一用于拟合全部线性映射与冻结线性探针（<code>StandardScaler + LogisticRegression</code>）。</li>
+      <li><strong>验证集（<code>val</code>，$n = 500$）</strong>：用于选层、跨代跨家族探测及多问法对比。原生思考模式评测从 <code>val</code> 中按塔高与标签平衡抽取 $n = 100$ 子集（<code>val_100</code>）。</li>
+      <li><strong>锁定保留集（<code>test_holdout</code>，$n = 600$）</strong>：在验证集锁定注入层位、强度与统计口径后，仅用于 <code>DINOv2-L → Qwen2.5-VL-7B</code> 的一次性确认检验。</li>
+      <li><strong>真实照片迁移集（<code>real</code>，$n = 20$）</strong>：官方 3D 打印积木实拍图，含 $7$ 张倒塌与 $7$ 张稳定同背景图，以及 $6$ 张异背景稳定图，仅作分布外诊断。</li>
     </ul>
     <p>
-      这说明在 Falling Tower 静态任务上，<code>Qwen2.5-VL-7B</code> 零样本表现接近随机并非因为视觉前端丢失了与稳定性相关的几何信息；其自身中间层已保留与 <code>DINOv2-L</code> 相当的线性可分信号，断层位于内部表征与零样本输出头之间。
+      Falling Tower 模拟集存在显著的捷径：仅背诵每种积木形状序列的多数类标签，准确率就能达到 $78.8\%$。同时，二分类 VLM 很容易受到 <code>Yes/No</code> 全局阈值偏置的影响。因此，全部实验同步报告连续 logit 差值的 <strong>AUROC</strong>（排除阈值偏置）、<strong>同形状组内 AUROC</strong>（仅在积木形状序列完全一致的稳定与倒塌塔之间比较，排除形状捷径），以及预测倒塌率与双向净变化。
     </p>
 
-    <h2 id="sec-holdout">3. 协议校准与锁定保留集确认（DINOv2-L → Qwen2.5-VL-7B）</h2>
+    <h2 id="sec-exp1">实验一：浅中层已保留稳定性线索，差距在单步零样本读出</h2>
     <p>
-      首轮阴性结果尚不能直接等价于原方法失效。核对 <em>Plato's Key</em>（<a class="cite" href="#ref-7">Cheng et al., 2026</a>）公式后，我们识别出两项协议差异：第一，原文采用中心化特征的 Frobenius 范数比保持接收层激活尺度，而非最小二乘缩放（后者会压低深层注入幅值）；第二，首轮未定位末位 prompt token 在哪一层才对最终输出具有因果控制力。
+      实验一检验 VLM 内部是否缺少稳定性信息。我们冻结全部模型权重，在校准集上拟合线性探针：对纯视觉编码器 <code>DINOv2-L/14</code> 使用末层 patch 均值；对三款跨代、跨家族 VLM（2025 年的 <code>Qwen2.5-VL-7B</code>，以及 2026 年的轻量原生多模态模型 <code>Qwen3.5-4B</code> 和 <code>Gemma-4-E4B-it</code>）使用中间层末位 prompt token 的隐藏状态。
     </p>
     <p>
-      设校准集上供体与接收体的均值向量为 $\mu_X, \mu_Y$，中心化特征矩阵为 $X_c, Y_c$，严格对齐原文的闭式正交映射为：
+      随后，我们将内部探针与关闭思考模式时的单步零样本直答对比。单步零样本直答测试四句正反对称问法：<code>P0</code>（<em>lose stability?</em>，Yes = 倒塌）、<code>P1</code>（<em>remain stable?</em>，No = 倒塌）、<code>P3</code>（<em>Is this tower stable?</em>，No = 倒塌）和 <code>P4</code>（<em>Will this tower fall?</em>，Yes = 倒塌）。
+    </p>
+  </div>
+
+  <div class="table-wrap wide-table">
+    <div class="table-caption"><strong>表 1</strong> · 验证集（$n = 500$）上冻结线性探针峰值与单步零样本直答（关闭思考模式）对比。</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>模型</th>
+          <th>冻结线性探针峰值（Acc / AUROC / 同形状）</th>
+          <th><code>P0</code> Acc / AUROC</th>
+          <th><code>P1</code> Acc / AUROC</th>
+          <th><code>P3</code> Acc / AUROC</th>
+          <th><code>P4</code> Acc / AUROC</th>
+          <th class="num">最优阈值 Acc 上限</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>DINOv2-L/14</code>（纯视觉参照）</td>
+          <td>末层 patch 均值: $83.8\%$ / $0.920$ / $0.843$</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><code>Qwen2.5-VL-7B</code> (2025)</td>
+          <td><code>L16</code>: $84.4\%$ / $0.916$ / $0.845$</td>
+          <td>$52.6\%$ / $0.501$</td>
+          <td>$50.0\%$ / $0.720$</td>
+          <td>—</td>
+          <td>—</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><code>Qwen3.5-4B</code> (2026)</td>
+          <td><code>L28</code>: $82.2\%$ / $0.908$ / $0.825$</td>
+          <td>$57.0\%$ / $0.642$</td>
+          <td>$63.6\%$ / $0.691$</td>
+          <td>$61.4\%$ / $0.704$</td>
+          <td>$50.2\%$ / $0.661$</td>
+          <td class="num">$67.0\%$</td>
+        </tr>
+        <tr class="highlight">
+          <td><code>Gemma-4-E4B-it</code> (2026)</td>
+          <td><code>L5</code>: $84.0\%$ / <strong>$0.926$</strong> / <strong>$0.859$</strong></td>
+          <td>$54.8\%$ / $0.549$</td>
+          <td>$50.0\%$ / $0.682$</td>
+          <td>$50.0\%$ / $0.650$</td>
+          <td>$54.2\%$ / $0.667$</td>
+          <td class="num">$65.2\%$</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note"><code>Qwen3.5-4B</code> 第 $1$ 层探针 AUROC 已达 $0.897$（末层 <code>L32</code> 为 $0.896$）；<code>Gemma-4-E4B-it</code> 末层 <code>L42</code> 为 $0.891$；<code>Qwen2.5-VL-7B</code> <code>L16</code> 探针在其自身 <code>P0</code> 答错的 $237$ 座塔上准确率同样为 $84.4\%$。</div>
+  </div>
+
+  <div class="prose">
+    <p>
+      三款 VLM 在验证集上表现出一致的规律（表 1）。它们在浅层就已经形成与 <code>DINOv2-L</code> 持平的线性可分信号，并将该信号保持到末层；例如 <code>Gemma-4-E4B-it</code> 在第 $5$ 层即达到 $\text{AUROC} = 0.926$、同形状组内 $\text{AUROC} = 0.859$。然而，把隐藏状态直接投影到词表输出头（即图 1 右侧的 Logit Lens 读出）时，排序能力全程贴近 $0.50$。即使事后对零样本 logit 校准最优阈值，四句问法下的单步准确率上限仍只有 $65.2\%\text{–}67.0\%$，比内部线性探针低 $15\text{–}20\text{ pp}$。
+    </p>
+    <p>
+      此外，问法极性与字面偏置对单步零样本直答的影响显著。三款 VLM 在正向问法 <code>P1</code> 上的排序能力均高于反向问法 <code>P0</code>。在字面输出上，<code>Gemma-4-E4B-it</code> 在 <code>P1</code>、<code>P3</code>、<code>P4</code> 上回答 “Yes” 的比例分别仅为 $0.4\%$、$1.2\%$ 和 $5.8\%$；<code>Qwen3.5-4B</code> 在 <code>P4</code> 上有 $99.8\%$ 的样本回答 “No”。因此，在 Falling Tower 任务上，VLM 零样本答错并非视觉前端丢失了几何线索，问题出在内部状态到零样本读出的映射环节。
+    </p>
+
+    <h2 id="sec-exp2">实验二：DINOv2 到 Qwen 的免训练线性注入</h2>
+    <p>
+      实验二在 <code>DINOv2-L → Qwen2.5-VL-7B</code> 上检验 <em>Plato's Key</em> 式的闭式线性注入。设校准集上供体与接收体的均值向量为 $\mu_X, \mu_Y$，中心化特征矩阵为 $X_c, Y_c$，闭式正交映射与 Frobenius 范数匹配缩放定义为：
     </p>
     $$\hat{y} = \mu_Y + s_{\mathrm{norm}} R (x - \mu_X), \qquad R = U V^\top \; (Y_c X_c^\top = U \Sigma V^\top), \qquad s_{\mathrm{norm}} = \frac{\|Y_c\|_F}{\|X_c\|_F}.$$
     <p>
-      阶段 1 在验证集（$n = 500$）上补做 $10$ 层扫描、同模型状态互换（<code>self_swap</code>）与灰图前缀消融（接收端仅输入均匀灰图，将原图隐藏状态写入目标层），并计算全部 $28$ 层的线性探针与输出头直读（Logit Lens）排序力。
+      执行跨模态注入前，我们用验证集定位末位 prompt token 在哪一层决定最终输出（图 1 左）。我们采用同模型互换（<code>self_swap</code>）与灰图前缀消融（接收端输入均匀灰图，再把原图对应的隐藏状态写入目标层）。结果显示，在第 $16$ 层之前替换末位 token 几乎不改变输出（灰图替换 $r = 0.223$，分数标准差 $\lt 0.010$）。末位 token 的因果控制权在第 $18\text{–}22$ 层迅速上升，并在 <code>L22</code> 达到峰值（同模型灰图替换 $r = 0.995$，跨模型学习映射验证峰值 $r = 0.518$）。
     </p>
   </div>
 
@@ -91,18 +143,18 @@ deck: >-
       <img src="{{ '/assets/cross-modal-physical-memory/layer_profiles.png' | relative_url }}" width="1875" height="702" alt="左：500 座验证塔 10 个层位的供体分数转移曲线；右：600 座保留塔上 28 层线性探针与 Logit Lens 的稳定性 AUROC。">
     </div>
     <figcaption>
-      <strong>图 1</strong> · 左：验证集（$n = 500$）$10$ 个层位上同模型互换与跨模型映射对供体原生分数的相关性；右：锁定保留集（$n = 600$）上全部 $28$ 层线性探针与 Logit Lens 的稳定性 AUROC。第 $1\text{–}28$ 层线性探针始终维持在 $\approx 0.90$，而 Logit Lens 全程贴近 $0.50$；末位 token 的因果控制权直到第 $18\text{–}22$ 层才出现，并在第 $22$ 层达到峰值（同模型灰图替换 $r = 0.995$，跨模型学习映射验证峰值 $r = 0.518$）。
+      <strong>图 1</strong> · 左：验证集（$n = 500$）$10$ 个层位上同模型互换与跨模型映射对供体原生分数的相关性，显示末位 token 的因果控制权集中在第 $18\text{–}22$ 层。右：锁定保留集（$n = 600$）上 $28$ 层线性探针（始终 $\approx 0.90$）与 Logit Lens（全程 $\approx 0.50$）的稳定性 AUROC 对照。
     </figcaption>
   </figure>
 
   <div class="prose">
     <p>
-      如图 1 所示，第 $16$ 层以前替换末位 prompt token 对输出几乎无因果影响（灰图前缀上同模型替换相关仅 $r = 0.223$，输出分数标准差 $&lt; 0.010$），直到第 $18\text{–}22$ 层因果杠杆才集中抬升。据此我们在验证集上锁定 <code>L22</code> 与完全替换（$\alpha = 1.0$），一次性开启从未触碰的 $600$ 座保留塔，主次检验结果汇总于表 1 与表 2。
+      在验证集锁定 <code>L22</code> 完全替换（$\alpha = 1.0$）后，我们一次性开启 $600$ 座保留塔，分别检验“跨模态信号能否传递”与“同图注入能否纠正物理误判”（表 2、表 3）。
     </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 1</strong> · 阶段 1 主检验：<code>L22</code> 完全替换（$\alpha = 1.0$，$n = 600$ 锁定保留集，减去均值对照）对供体 <code>P0</code> 原生分数的跨模型传递。</div>
+    <div class="table-caption"><strong>表 2</strong> · <code>L22</code> 完全替换（$n = 600$ 锁定保留集，减去均值对照）对供体 <code>P0</code> 原生分数的跨模态传递。</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -114,7 +166,7 @@ deck: >-
       </thead>
       <tbody>
         <tr>
-          <td>同模型状态互换（<code>self_swap</code> 上限参照）</td>
+          <td>同模型互换（<code>self_swap</code> 上限）</td>
           <td class="num">$0.993\;(0.991\text{–}0.994)$</td>
           <td class="num">$0.839$</td>
           <td class="num">$100.0\%$</td>
@@ -145,11 +197,11 @@ deck: >-
         </tr>
       </tbody>
     </table>
-    <div class="table-note">主效应 $\Delta r = +0.238$（$95\%\text{ CI}\,[+0.144, +0.333]$，按供受塔高联合 $9$ 层分层置换 $10{,}000$ 次，双侧 $p = 1/10{,}001$）。</div>
+    <div class="table-note">学习正交相对同供体随机正交的主效应 $\Delta r = +0.238$（$95\%\text{ CI}\,[+0.144, +0.333]$，按供受塔高联合 $9$ 层分层置换 $10{,}000$ 次，双侧 $p = 1/10{,}001$）。</div>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 2</strong> · 阶段 1 次检验：<code>L22</code> 同图正交注入能否纠正 <code>P0</code> 物理误判（$n = 600$ 锁定保留集；目标错题池为 <code>P0</code> 错且 <code>P1</code> 排序正确的 $203$ 座塔）。</div>
+    <div class="table-caption"><strong>表 3</strong> · <code>L22</code> 同图正交注入对 <code>P0</code> 物理误判的纠错检验（$n = 600$ 锁定保留集；目标错题池为 <code>P0</code> 错且 <code>P1</code> 排序正确的 $203$ 座塔）。</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -200,88 +252,21 @@ deck: >-
 
   <div class="prose">
     <p>
-      锁定保留集上的两组结果共同划出了跨模态免训练注入的机理边界：
+      表 2 和表 3 显示出两点结果：
     </p>
     <ul>
-      <li><strong>功能信号可以跨模态传递，但跨模态空间存在显著各向异性缩放</strong>：在 <em>Plato's Key</em>（<a class="cite" href="#ref-7">Cheng et al., 2026</a>）测试的纯文本事实召回上，作者报告更灵活的 Ridge 回归很少优于刚体正交旋转加全局缩放。在本实验的“纯视觉 $\to$ VLM”设定下，允许各向异性缩放的 Ridge 映射（$\lambda = 1$）将接管斜率从正交旋转的 $26.3\%$ 提高到 $65.3\%$（$r$ 由 $0.459$ 升至 $0.679$），表明两种模态表征之间并非纯等距旋转关系。</li>
-      <li><strong>无监督配对映射无法纠正物理误判</strong>：同图注入使全体准确率净下降 $4.5\text{ pp}$（$95\%\text{ CI}\,[-8.3, -0.7]\text{ pp}$），预测倒塌率由 $30.3\%$ 降至 $15.8\%$（稳定塔 $+30$、失稳塔 $-57$）；目标错题池恢复率（$6.4\%$）反而低于注入无关错图的对照（$10.3\%$，差值 $-3.94\text{ pp}$，$95\%\text{ CI}\,[-9.42, +1.49]$）。拆解相关性可知，传入 <code>L22</code> 的信号与供体塔高高度相关（$r = 0.426$）并追踪供体在 <code>P0</code> 下的原生输出（$r = 0.459$），而与真实倒塌标签的相关为 $r = -0.047$（$95\%\text{ CI}\,[-0.128, +0.032]$）。原因在于无监督配对回归的目标是将 <code>DINOv2-L</code> 投射到接收模型在 <code>P0</code> 下的既有决策子空间；当该子空间本身未对齐真实物理稳定性（原生 $\text{AUROC} = 0.524$）时，更忠实的映射只会忠实传递接收端原有的偏置。</li>
+      <li><strong>跨模态能传递信号，但潜空间存在显著各向异性拉伸</strong>：在 <em>Plato's Key</em> 的纯文本事实召回任务上，Ridge 回归很少优于刚体正交旋转加全局缩放。在纯视觉 <code>DINOv2-L</code> 到 <code>Qwen2.5-VL-7B</code> 上，结果相反。允许各向异性缩放的 Ridge 映射（$\lambda = 1$）把相对 <code>self_swap</code> 的接管斜率从正交旋转的 $26.3\%$ 提高到 $65.3\%$（$r$ 从 $0.459$ 升至 $0.679$），表明两个潜空间之间并非简单的刚体旋转对齐。</li>
+      <li><strong>无监督配对映射无法纠正物理误判</strong>：同图注入使全体准确率净降 $4.5\text{ pp}$（$95\%\text{ CI}\,[-8.3, -0.7]\text{ pp}$），预测倒塌率从 $30.3\%$ 降到 $15.8\%$；目标错题池恢复率（$6.4\%$）反而低于注入无关错图（$10.3\%$）。相关性拆解说明了原因：传入 <code>L22</code> 的信号追踪了供体塔高（$r = 0.426$）和供体在 <code>P0</code> 下的原生输出（$r = 0.459$），但与真实倒塌标签几乎无关（$r = -0.047$，$95\%\text{ CI}\,[-0.128, +0.032]$）。无监督配对映射把 <code>DINOv2-L</code> 投射到接收模型在 <code>P0</code> 下原有的决策子空间；当该子空间本身未对齐真实稳定性（原生 $\text{AUROC} = 0.524$）时，映射越准确，传过去的就越是原模型自身的偏置。</li>
     </ul>
 
-    <h2 id="sec-2026">4. 跨代跨家族检验（Qwen3.5-4B 与 Gemma-4-E4B-it）</h2>
+    <h2 id="sec-exp3">实验三：原生思考模式与真实 3D 打印照片迁移</h2>
     <p>
-      <code>Qwen2.5-VL-7B</code> 发布于 2025 年初，采用外挂视觉编码器且不含原生思考模式。为检验上述表征—读出断层是否仅属旧代架构遗留，我们在完全相同的 <code>cal</code>（$1{,}200$）、<code>val</code>（$500$）与 <code>real</code>（$20$）划分上复测了两款 2026 年轻量原生多模态模型：<code>Qwen/Qwen3.5-4B</code> 与 <code>google/gemma-4-E4B-it</code>（$4.5\text{B}$ 有效激活参数 / $8\text{B}$ 总参数；保留集不触碰）。在单张 Tesla T4 上通过卸载闲置音频塔并将 Gemma 4 的逐层词表嵌入表常驻主机内存，两款模型均以原生 <code>float16</code> 运行完毕（全表核验零 <code>NaN</code> 与溢出）。
-    </p>
-
-    <h3 id="sec-direct">4.1 单步零样本输出与线性探针对照</h3>
-    <p>
-      关闭思考模式后，我们在 $500$ 座验证塔上测试了四句正反对称问法——<code>P0</code>（<em>lose stability?</em>，Yes=倒）、<code>P1</code>（<em>remain stable?</em>，No=倒）、<code>P3</code>（<em>Is this tower stable?</em>，No=倒）、<code>P4</code>（<em>Will this tower fall?</em>，Yes=倒）——并与 $9$ 个均匀采样层位上的冻结线性探针对照（表 3）。
+      实验三检验消耗测试时推理算力能否释放内部探针已经捕捉到的稳定性线索。在平衡子集 <code>val_100</code> 上，我们为 <code>Gemma-4-E4B-it</code> 和 <code>Qwen3.5-4B</code> 开启 <code>enable_thinking=True</code>（<code>max_new_tokens=1024</code>），并将完成推理的闭合样本与完全相同子集上的单步零样本直答作配对比较（表 4）。
     </p>
   </div>
 
   <div class="table-wrap wide-table">
-    <div class="table-caption"><strong>表 3</strong> · 三款模型在 $500$ 座验证塔上的冻结线性探针峰值与单步零样本直答（<code>enable_thinking=False</code>）对比。</div>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>模型</th>
-          <th>线性探针峰值（Acc / AUROC / 同形状）</th>
-          <th><code>P0</code> Acc / AUROC</th>
-          <th><code>P1</code> Acc / AUROC</th>
-          <th><code>P3</code> Acc / AUROC</th>
-          <th><code>P4</code> Acc / AUROC</th>
-          <th class="num">四问法最优阈值 Acc 上限</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><code>Qwen2.5-VL-7B</code> (2025)</td>
-          <td><code>L16</code>: $84.4\%$ / $0.916$ / $0.845$</td>
-          <td>$52.6\%$ / $0.501$</td>
-          <td>$50.0\%$ / $0.720$</td>
-          <td>—</td>
-          <td>—</td>
-          <td class="num">—</td>
-        </tr>
-        <tr>
-          <td><code>Qwen3.5-4B</code> (2026)</td>
-          <td><code>L28</code>: $82.2\%$ / $0.908$ / $0.825$</td>
-          <td>$57.0\%$ / $0.642$</td>
-          <td>$63.6\%$ / $0.691$</td>
-          <td>$61.4\%$ / $0.704$</td>
-          <td>$50.2\%$ / $0.661$</td>
-          <td class="num">$67.0\%$</td>
-        </tr>
-        <tr class="highlight">
-          <td><code>Gemma-4-E4B-it</code> (2026)</td>
-          <td><code>L5</code>: $84.0\%$ / <strong>$0.926$</strong> / <strong>$0.859$</strong></td>
-          <td>$54.8\%$ / $0.549$</td>
-          <td>$50.0\%$ / $0.682$</td>
-          <td>$50.0\%$ / $0.650$</td>
-          <td>$54.2\%$ / $0.667$</td>
-          <td class="num">$65.2\%$</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="table-note"><code>Qwen3.5-4B</code> 第 $1$ 层探针 AUROC 已达 $0.897$，末层 <code>L32</code> 为 $0.896$；<code>Gemma-4-E4B-it</code> 末层 <code>L42</code> 为 $0.891$。</div>
-  </div>
-
-  <div class="prose">
-    <p>
-      两项规律跨代、跨家族均保持稳定：
-    </p>
-    <ul>
-      <li><strong>浅层线性信号与单步输出之间仍有约 $15\text{–}20\text{ pp}$ 落差</strong>：<code>Gemma-4-E4B-it</code> 在第 $5$ 层即达到 $\text{AUROC} = 0.926$（同形状 $0.859$），与 <code>DINOv2-L</code>（$0.920$ / $0.843$）持平；即便事后对零样本 logit 校准最优决策阈值消除全局偏置，四句问法下的单步准确率上限仍停留在 $65.2\%\text{–}67.0\%$。</li>
-      <li><strong>问法极性与字面偏置显著</strong>：三款模型均在正向问法 <code>P1</code> 上排序高于负向问法 <code>P0</code>。<code>Gemma-4-E4B-it</code> 在 <code>P1</code>、<code>P3</code>、<code>P4</code> 上的字面 <code>Yes</code> 率分别仅 $0.4\%$、$1.2\%$、$5.8\%$（同时 <code>Yes+No</code> 总概率质量恒为 $1.000$），表现为强烈的字面 “No” 先验；<code>Qwen3.5-4B</code> 虽在 <code>P1</code> 达到 $63.6\%$，换成 <code>P4</code> 后仍在 $99.8\%$ 的塔上输出 “No”（预测稳定，准确率 $50.2\%$）。</li>
-    </ul>
-
-    <h3 id="sec-thinking">4.2 原生思考模式</h3>
-    <p>
-      在均衡验证子集 <code>val_100</code> 上开启原生思考模式（<code>enable_thinking=True</code>，<code>max_new_tokens=1024</code>），同时记录闭合样本的离散准确率与思考结束后的连续 <code>Yes/No</code> 排序分（Post-Think AUROC），并与完全相同闭合样本上的不思考直答作配对对照（表 4）。
-    </p>
-  </div>
-
-  <div class="table-wrap wide-table">
-    <div class="table-caption"><strong>表 4</strong> · <code>val_100</code> 原生思考模式与同闭合集单步直答的配对对照（<code>max_new_tokens=1024</code>）。</div>
+    <div class="table-caption"><strong>表 4</strong> · <code>val_100</code> 开启原生思考模式与同闭合集单步零样本直答的配对对照（<code>max_new_tokens=1024</code>）。</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -289,7 +274,7 @@ deck: >-
           <th>问法</th>
           <th class="num">闭合率</th>
           <th class="num">思考 Acc</th>
-          <th class="num">判倒率</th>
+          <th class="num">预测倒塌率</th>
           <th class="num">倒塌 / 稳定召回</th>
           <th class="num">Post-Think AUROC</th>
           <th class="num">同闭合集直答 Acc / AUROC</th>
@@ -342,58 +327,32 @@ deck: >-
 
   <div class="prose">
     <p>
-      两款模型开启原生思考后均未弥合与内部探针的差距：
+      开启原生思考模式后，两款模型均未恢复内部探针的判别力。<code>Gemma-4-E4B-it</code> 完成了全部 $100$ 题的思考过程（平均 $466\text{–}504$ tokens），但 <code>P0</code> 与 <code>P1</code> 的准确率均停留在 $51.0\%$。<code>Qwen3.5-4B</code> 在约半数样本（多为 $3\text{–}4$ 块塔）上达到 $1{,}024$ token 上限而被截断；在它完成的较简单 $2$ 块塔子集上，单步零样本直答的准确率本就为 $64.6\%\text{–}66.7\%$，开启思考模式后 <code>P0</code> 准确率降至 $54.2\%$，<code>P1</code> AUROC 从 $0.638$ 降至 $0.561$。
+    </p>
+    <p>
+      两款模型在 $89\%\text{–}96\%$ 的闭合样本上都预测“稳定”，倒塌召回率仅为 $8\%\text{–}16\%$。抽查少量思考链可见，模型在逐块描述画面时常出现数错块数、混淆形状，或把明显偏心的积木写成大致对齐，随后的力学推演基于这些失真的文字描述得出“稳定”结论（该观察尚未经过因果检验）。
+    </p>
+    <p>
+      此外，我们在 $20$ 张官方 3D 打印真实积木照片（含 $7$ 张倒塌与 $7$ 张稳定同背景子集）上测试了零微调迁移，各模型与层位表现分化明显：
     </p>
     <ul>
-      <li><code>Gemma-4-E4B-it</code> 完成了全部 $100$ 题（平均思考 $466\text{–}504$ tokens），<code>P0</code> 与 <code>P1</code> 准确率均为 $51.0\%$，且 <code>P1</code> 的 Post-Think AUROC 低于不思考直答（$0.517$ vs $0.569$）。</li>
-      <li><code>Qwen3.5-4B</code> 在 $1{,}024$ token 预算内约半数截断（截断样本集中于 $3\text{–}4$ 块塔，闭合样本中 $2$ 块塔占 $58\%\text{–}59\%$）。在同一批较简单的闭合子集上，不思考直答已有 $64.6\%\text{–}66.7\%$ 准确率；开启思考后 <code>P0</code> 准确率降至 $54.2\%$，<code>P1</code> AUROC 从 $0.638$ 降至 $0.561$。</li>
-      <li>两款模型在 $89\%\text{–}96\%$ 的闭合样本中均预测“稳定”，真实失稳塔的召回率仅 $8\%\text{–}16\%$。定性抽检少量思考链可见，模型常在文字描述阶段出现块数计数错误、形状混淆或将明显偏心描述为大致对齐，后续力学推演则建立在失真描述之上。需明确指出，这一归因目前仅属定性观察，尚未经过思考前后隐层表征追踪与反事实干预验证。</li>
+      <li><strong><code>DINOv2-L</code></strong>：模拟集训练的全局 <code>CLS</code> 探针迁移稳定（全体 $\text{AUROC} = 0.956$，同背景 $0.918$），而 <code>patch mean</code> 探针在背景变化时跌至 $0.593$。</li>
+      <li><strong><code>Gemma-4-E4B-it</code></strong>：浅层探针迁移能力强（<code>L5</code> 同背景 $0.796$，<code>L10</code> $1.000$），但在深层（<code>L21–L42</code>）回落至 $0.367\text{–}0.469$。</li>
+      <li><strong><code>Qwen3.5-4B</code></strong>：各层探针的同背景 AUROC 较低（$0.163\text{–}0.490$）；零样本 <code>P1</code> 在真实照片上答对 $15/20$（同背景 $\text{AUROC} = 0.816$），但其余问法出现单词服从度衰减（<code>P3</code> 的 <code>Yes+No</code> 概率质量降至 $0.009$）。</li>
     </ul>
-
-    <h2 id="sec-methods">5. 方法学细节、真实照片迁移与证据边界</h2>
     <p>
-      解释上述数据时，四项方法学细节与证据边界不可省略：
+      由于真实照片样本仅有 $20$ 张（其中倒塌塔 $7$ 张），这部分结果仅作分布外诊断参考。
     </p>
-    <ol>
-      <li><strong>二分类评测中不可仅看准确率或单向恢复率</strong>：阶段 1 中 <code>Qwen2.5-VL-7B</code> 在 <code>P1</code> 上全答 “No”（表面准确率 $50.0\%$），但其连续排序 $\text{AUROC} = 0.732$（$600$ 座保留集）；首轮 <code>L24</code> 完全替换表面恢复了 $58/237$ 道错题，实则将 $95.4\%$ 的样本推向 “No”，同时改错了 $70/263$ 道原本答对的题（总准确率降至 $50.2\%$）。因此必须同时报告连续 AUROC 与双向净变化。</li>
-      <li><strong>真实 3D 打印照片迁移（$n = 20$）</strong>：将模拟集训出的冻结探针直接迁移到 $20$ 张实拍图（含 $7$ 倒 vs $7$ 稳同背景子集）时，<code>DINOv2-L</code> 的全局 <code>CLS</code> 探针保持高排序力（全体 $\text{AUROC} = 0.956$，同背景 $0.918$），而 <code>patch mean</code> 探针受背景变化影响跌至 $0.593$。<code>Gemma-4-E4B-it</code> 浅层探针迁移强（<code>L5</code> 同背景 $0.796$，<code>L10</code> $1.000$），进入深层（<code>L21–L42</code>）则回落至 $0.367\text{–}0.469$；<code>Qwen3.5-4B</code> 各层探针同背景 AUROC 偏低（$0.163\text{–}0.490$），但零样本 <code>P1</code> 在真图上达 $15/20$（同背景 AUROC $0.816$），其余问法则出现单词服从度下降（<code>P3</code> 的 <code>Yes+No</code> 概率质量降至 $0.009$）。因真实样本仅 $20$ 张（失稳 $7$ 张），统计方差极大，仅宜视作诊断线索。</li>
-      <li><strong>线性探针高分不等价于物理世界模型</strong>：Falling Tower 具有固定相机视角、单一背景与有限几何形状；在 $1{,}200$ 张同分布标注图上训出的高维线性探针很可能主要依赖 2D 边缘偏移与视觉不对称特征，不能据此宣称模型内化了可泛化的刚体动力学因果规律。</li>
-      <li><strong>硬件与数值精度口径</strong>：阶段 2 在 Tesla T4 上采用 <code>float16</code> 推理，与两款模型官方默认 <code>bfloat16</code> 存在精度口径差异；若作正式基准发表，需在原生 <code>bfloat16</code> 环境下复核。</li>
-    </ol>
 
-    <h2 id="sec-literature">6. 与近期文献的对照与小结</h2>
-    <p>
-      将本组实验放回 2025–2026 年的同期研究中，其边界和定位比较清楚：
-    </p>
+    <h2 id="sec-limits">评测注意事项、局限与相关工作</h2>
     <ul>
-      <li><strong>跨模态线性注入的阴性边界</strong>：我们将 <em>Plato's Key</em>（<a class="cite" href="#ref-7">Cheng et al., 2026</a>）的闭式状态互换严格迁移到“纯视觉 $\to$ 多模态物理”设定，在锁定保留集上证实了跨模态显著各向异性缩放（Ridge 接管斜率 $65.3\%$ vs 正交 $26.3\%$），并给出无监督配对映射无法纠正物理误判的阴性实证。</li>
-      <li><strong>与既有 VLM 表征与思考模式文献的一致性</strong>：VLM 内部视觉信息可解码但未被输出充分利用，此前已由 <em>Hidden in Plain Sight</em>（<a class="cite" href="#ref-11">Fu et al., 2025</a>）、<em>Pixels to Principles</em>（<a class="cite" href="#ref-12">Ballout et al., 2025</a>，使用单隐藏层 MLP 探针评测 GRASP 与 IntPhys 2）与 <em>Decodable Is Not Grounded</em>（<a class="cite" href="#ref-13">Liao et al., 2026</a>，通过灰图消融区分表征可解码与视觉真落地）系统分析；文本 CoT 与原生思考模式在视觉空间任务上的退化，亦由 <a class="cite" href="#ref-14">Kancheti et al. (2026)</a>（在 $17$ 款模型与 $13$ 项空间基准上观察到 CoT 普遍降分与语言先验捷径）及 <a class="cite" href="#ref-15">arXiv:2607.08059 (2026)</a> 报道；而利用结构化文字描述改善 Falling Tower 判断正是原论文 <em>Physics Context Builders</em>（<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>）的核心主线。我们在 2026 年的 <code>Qwen3.5-4B</code> 与 <code>Gemma-4-E4B-it</code> 上复核了上述趋势在静态刚体任务上的延续。</li>
+      <li><strong>二分类评测不能只看准确率或单向恢复率</strong>：<code>Qwen2.5-VL-7B</code> 在保留集 <code>P1</code> 上全部回答 “No”（表面准确率 $50.0\%$），但连续 $\text{AUROC} = 0.732$。反之，在验证集对 <code>L24</code> 做完全替换时，表面上“恢复”了 $58/237$ 道错题，实际上把 $95.4\%$ 的预测推向 “No”，同时改错了 $70/263$ 道原本答对的题。因此，评测必须同时报告连续 AUROC 与双向净变化。</li>
+      <li><strong>线性探针高分不等价于物理世界模型</strong>：Falling Tower 具有固定相机视角、单一背景和三种基本几何形状。在 $1{,}200$ 张同分布图像上训练的高维线性探针，很可能主要依赖 2D 边缘偏移与视觉不对称，不能证明模型掌握了通用刚体动力学规律。此外，<code>Qwen3.5-4B</code> 与 <code>Gemma-4-E4B-it</code> 在单张 Tesla T4 上以 <code>float16</code> 运行（已确认零 <code>NaN</code> 与溢出）；正式基准对比仍需在原生 <code>bfloat16</code> 精度下复核。</li>
+      <li><strong>与同期工作的关系</strong>：VLM 视觉表征可线性解码但零样本输出读出不足的现象，已有 <a href="https://arxiv.org/abs/2506.08008"><em>Hidden in Plain Sight</em></a>、<a href="https://arxiv.org/abs/2507.16572"><em>Pixels to Principles</em></a>（在 GRASP 与 IntPhys 2 上使用单隐藏层 MLP 探针）和 <a href="https://arxiv.org/abs/2606.31257"><em>Decodable Is Not Grounded</em></a> 系统分析；文本思维链在视觉空间任务上的退化也有 <a href="https://arxiv.org/abs/2604.16060">Kancheti et al. (2026)</a> 等基准研究报道。本组实验在 2026 年轻量原生多模态模型上复现了同一趋势，并在锁定保留集上给出了纯视觉到 VLM 免训练线性注入的各向异性拉伸与无监督纠错阴性结果。</li>
     </ul>
-    <p>
-      小结：在 Falling Tower 静态任务上，纯视觉模型与三款跨代多模态模型的浅中层均保留与稳定性高度相关的线性特征（$\text{AUROC} = 0.908\text{–}0.926$），但免训练无监督线性注入、四类对称单步提示改写以及原生文本思考模式均未将这些内部特征稳定转化为准确的零样本物理判断。要进一步检验模型是否编码可泛化的力学因果而非 2D 渲染捷径，需要在多任务基准与像素级物理反事实对照上做更直接的机制测试。
-    </p>
 
     <p class="companion-note">
-      相关工作笔记：<a href="{{ '/2026/11/27/compression-and-reasoning.html' | relative_url }}">压缩、推理展开与世界模型：关于“压缩即智能”的几条工作笔记</a>
+      延伸想法笔记：<a href="{{ '/2026/11/27/compression-and-reasoning.html' | relative_url }}">压缩、推理与世界模型：关于“压缩即智能”的几点想法</a>
     </p>
-
-    <h2 id="sec-refs">References</h2>
-    <ol class="references">
-      <li id="ref-1">Lenc, K., &amp; Vedaldi, A. (2015). Understanding image representations by measuring their equivariance and equivalence. <em>CVPR 2015</em>. <a href="https://arxiv.org/abs/1411.5908">arXiv:1411.5908</a>.</li>
-      <li id="ref-2">Bansal, Y., Nakkiran, P., &amp; Barak, B. (2021). Revisiting Model Stitching to Compare Neural Representations. <em>NeurIPS 2021</em>. <a href="https://arxiv.org/abs/2106.07682">arXiv:2106.07682</a>.</li>
-      <li id="ref-3">Moschella, L., Maiorca, V., Fumero, M., Norelli, A., Locatello, F., &amp; Rodolà, E. (2023). Relative Representations Enable Zero-Shot Latent Space Communication. <em>ICLR 2023</em>. <a href="https://arxiv.org/abs/2209.15430">arXiv:2209.15430</a>.</li>
-      <li id="ref-4">Maiorca, V., Moschella, L., Norelli, A., Fumero, M., Locatello, F., &amp; Rodolà, E. (2023). Latent Space Translation via Semantic Alignment. <em>NeurIPS 2023</em>. <a href="https://arxiv.org/abs/2311.00664">arXiv:2311.00664</a>.</li>
-      <li id="ref-5">Jha, R., Zhang, C., Shmatikov, V., &amp; Morris, J. X. (2025). Harnessing the Universal Geometry of Embeddings. <a href="https://arxiv.org/abs/2505.12540">arXiv:2505.12540</a>.</li>
-      <li id="ref-6">Chen, A., Merullo, J., Stolfo, A., &amp; Pavlick, E. (2025). Transferring Linear Features Across Language Models With Model Stitching. <a href="https://arxiv.org/abs/2506.06609">arXiv:2506.06609</a>.</li>
-      <li id="ref-7">Cheng, V., Liu, J., Yau, M., &amp; Ré, C. (2026). Plato's Key. <em>Stanford Hazy Research Blog</em> (Nov 25, 2026). <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">hazyresearch.stanford.edu/blog/2026-11-25-platos-key</a>.</li>
-      <li id="ref-8">Balazadeh, V., Ataei, M., Cheong, H., Khasahmadi, A. H., &amp; Krishnan, R. G. (2025). Physics Context Builders: A Modular Framework for Physical Reasoning in Vision-Language Models. <a href="https://arxiv.org/abs/2412.08619">arXiv:2412.08619</a>.</li>
-      <li id="ref-9">Bordes, F., Garrido, Q., et al. (2025). IntPhys 2: Benchmarking Intuitive Physics Understanding in Complex Synthetic Environments. <a href="https://arxiv.org/abs/2506.09849">arXiv:2506.09849</a>.</li>
-      <li id="ref-10">Tong, S., Liu, Z., Zhai, Y., Ma, Y., LeCun, Y., &amp; Xie, S. (2024). Eyes Wide Shut? Exploring the Visual Shortcomings of Multimodal LLMs. <em>CVPR 2024</em>. <a href="https://arxiv.org/abs/2401.06209">arXiv:2401.06209</a>.</li>
-      <li id="ref-11">Fu, S., Bonnen, T., Guillory, D., &amp; Darrell, T. (2025). Hidden in Plain Sight: VLMs Overlook Their Visual Representations. <a href="https://arxiv.org/abs/2506.08008">arXiv:2506.08008</a>.</li>
-      <li id="ref-12">Ballout, M., Jassim, S., &amp; Bruni, E. (2025). Pixels to Principles: Probing Intuitive Physics Understanding in Multimodal Language Models. <a href="https://arxiv.org/abs/2507.16572">arXiv:2507.16572</a>.</li>
-      <li id="ref-13">Liao, C.-T., Shen, F., Cao, X., &amp; Chua, T.-S. (2026). Decodable Is Not Grounded: A Vision-Ablation Arbiter for VLM Spatial Reasoning. <a href="https://arxiv.org/abs/2606.31257">arXiv:2606.31257</a>.</li>
-      <li id="ref-14">Kancheti, S. S., Kanade, A. S., Balasubramanian, V. N., &amp; Ganu, T. (2026). Chain-of-Thought Degrades Visual Spatial Reasoning Capabilities of Multimodal LLMs. <em>ACL 2026</em>. <a href="https://arxiv.org/abs/2604.16060">arXiv:2604.16060</a>.</li>
-      <li id="ref-15">When Thinking Hurts: Epistemic Signals in the Reasoning Chains of Visual Language Models (2026). <a href="https://arxiv.org/abs/2607.08059">arXiv:2607.08059</a>.</li>
-    </ol>
   </div>
 </article>

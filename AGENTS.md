@@ -1,22 +1,23 @@
 # Blog Editorial & Technical Guidelines (`zhc070307.github.io`)
 
-This repository is a bilingual (Chinese / English) personal research blog hosted on GitHub Pages (Jekyll). Every post—whether empirical report or conceptual essay—must follow these standards, modeled on Lilian Weng's *Lil'Log* (`lilianweng.github.io`).
+This repository is a bilingual (Chinese / English) personal research blog hosted on GitHub Pages (Jekyll). Posts fall into two genres—**working notes / thinking essays** and **empirical research blogs**—and must match the tone and structure of their genre rather than turning every post into a stiff academic paper.
 
-## 1. Epistemic Rigor & Verification
+## 1. Epistemic Rigor Without Citation Bloat
 
-- **No unverified claims or strawman setups**: Never write vague generalizations such as "the standard assumption is no", "models perform near chance on physics", or "a common guess is...". Every background claim must cite the exact paper, author(s), year, benchmark/setting, and verified numbers. Never invent a weak hypothesis just to refute it.
-- **Situate within prior literature**: Before claiming novelty or framing a question, actively verify what prior work has already proved (e.g., model stitching and zero-shot latent translation before *Plato's Key*; CLIP vs. DINOv2 studies before Falling Tower; CoT circuit complexity and STaR/ReST before compression–reasoning conjectures; stylometry and compression work before Chinese LLM writing).
-- **Do not rehash external posts**: Summarize prior work in a few precise sentences only when needed to motivate our own question or compare boundaries. Do not reproduce long summaries of another blog or paper as the first half of our post.
-- **Separate evidence from conjecture**: Explicitly distinguish (a) results established in cited literature, (b) our empirical observations and their exact scope/controls, and (c) working conjectures or open questions. Never state a conjecture as an established claim.
+- **Verify everything, cite selectively**: Always check primary papers and real numbers before writing so there are zero unverified claims, zero strawman setups ("the standard assumption is no", "a common guess is..."), and no false novelty claims. However, **verifying literature for accuracy does not mean stuffing every checked paper into the post**. Only link works that directly ground a specific number, borrowed concept, or contrast.
+- **Distinguish genre**:
+  - *Working notes / essays* (e.g., compression & reasoning, continual learning agents): Keep the voice natural, direct, and idea-driven—a clear record of thoughts, tensions, and open questions, not a mini literature survey or conference paper.
+  - *Empirical research blogs* (e.g., Falling Tower, Chinese LLM writing): Keep background concise and link only the few closest works needed to motivate the question and place the findings.
+- **Separate evidence from conjecture**: Explicitly distinguish verified facts/measurements from personal working conjectures and open questions. Never state a conjecture as an established conclusion.
 
-## 2. Writing Style (Benchmark: Lilian Weng / *Lil'Log*)
+## 2. Narrative Structure for Research Blogs
 
-- **Direct openings**: Start with a clear definition, problem statement, or cited empirical observation, followed by 1–2 sentences outlining what the post covers. Avoid theatrical rhetorical questions.
-- **Plain, dense, neutral prose**: Eliminate AI-isms, padding, and affected metaphors (e.g., “心里与嘴上”, “画面立刻变了”, “泼了一盆冷水”, “拉回主轴”, “并非……而是……” clichés, self-congratulatory summaries). Every sentence should carry concrete information, reasoning, or scope.
-- **Inline citations + `References`**: Cite works inline as `(Author et al., Year)` with direct links (arXiv/DOI/venue/official blog) and list every cited work in a clean `References` section at the end of the post.
+- **Organize by final findings, not by lab-diary chronology**: Research is iterative trial and error, but a blog post should not narrate every debugging detour ("first we tried X, realized our scaling was wrong, wondered if the model was too old, then tried Y"). Decide the cleanest logical outline from the final results—e.g., clear problem & setup followed by cleanly grouped experiments/findings—and populate each section with the relevant evidence and caveats.
 
-## 3. Typography, LaTeX & Layout
+## 3. Writing Style & Typography
 
-- **Math in LaTeX (KaTeX)**: Render all equations, variables, norms, statistical metrics, intervals, and complexity classes using KaTeX (`$...$` inline, `$$...$$` display)—never hand-coded HTML `<em>` / `<sub>` math hacks or raw Unicode approximations.
-- **Clean single-column scholarly layout**: Use a single readable column (`--measure`, ~720px), a compact collapsible Table of Contents (`<details class="toc">`), booktabs-style academic tables, restrained figures with informative captions, and a clean `References` list. Avoid dashboard-style KPI cards, badge-heavy card grids, and uppercase bilingual slogan banners.
-- **Bilingual parity**: Keep Chinese (`hidden: true`, linked from English card) and English posts strictly consistent in structure, verified numbers, equations, citations, and caveats.
+- **Clear, direct prose (no AI-isms or affected phrasing)**: Aim for the clarity and directness of strong technical blogs like *Lil'Log*, calibrated to the post's genre. Avoid empty transitions, rhetorical drama, and clichés ("心里与嘴上", "画面立刻变了", "泼冷水", "拉回主轴").
+- **Follow global sentence-craft defaults (`~/.agents/AGENTS.md`)**: Express one main idea per sentence; split long multi-clause sentences and convert complex parallel items into vertical lists. Use concrete subjects and active voice ("who does what, under what condition, with what result"), keep terminology consistent after first definition, and avoid ambiguous pronouns (`这 / 其 / 它 / 上述 / This / It`).
+- **LaTeX math where appropriate**: Use KaTeX (`$...$` inline, `$$...$$` display) cleanly for equations, metrics, intervals, and statistical quantities—never HTML `<em>`/`<sub>` math hacks. In HTML posts, write `\lt` / `\gt` (never bare `<` or `>`) inside math delimiters.
+- **Clean single-column layout**: Single reading column (`736px`), optional collapsible TOC (`<details class="toc">`), clean booktabs tables, restrained figures, and no dashboard KPI cards, badge-heavy grids, or shouting callout banners.
+- **Bilingual parity**: Keep Chinese (`hidden: true`, linked from the English card) and English versions consistent in structure, numbers, and caveats.

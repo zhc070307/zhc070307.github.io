@@ -7,87 +7,139 @@ other_lang: zh-CN
 translation: /2026/11/27/cross-modal-physical-memory.html
 translation_label: 中文版
 topic: Multimodal models
-subject: "Empirical study · Multimodal physical representations"
-description: Three controlled rounds on Falling Tower testing training-free DINOv2-to-VLM linear injection, locked-holdout geometry, and native thinking mode in Qwen2.5-VL-7B, Qwen3.5-4B, and Gemma-4-E4B-it.
+subject: "Research blog · Multimodal physical representations"
+description: Three controlled experiments on Falling Tower examining internal linear cues, training-free DINOv2-to-VLM injection, and native thinking mode across Qwen2.5-VL-7B, Qwen3.5-4B, and Gemma-4-E4B-it.
 preview_chart_title: "Falling Tower accuracy"
 preview_chart:
   - {label: Chance baseline, value: "50.0"}
   - {label: Best zero-shot direct, value: "63.6"}
   - {label: Internal linear probe, value: "84.4"}
 deck: >-
-  Three controlled rounds on the Falling Tower static block-tower stability task evaluating training-free linear injection from DINOv2-L into frozen multimodal LLMs, alongside linear probes, symmetric zero-shot prompts, and native thinking mode across Qwen2.5-VL-7B, Qwen3.5-4B, and Gemma-4-E4B-it.
+  Three controlled experiments on the Falling Tower block-stability task examining internal linear cues, training-free DINOv2-to-VLM injection, and native thinking mode: early-to-middle VLM layers already encode strong linear cues, yet unsupervised linear injection, prompt rephrasing, and native thinking all fail to improve zero-shot judgment reliably.
 ---
 
 <details class="toc">
   <summary>Table of Contents</summary>
   <ul>
-    <li><a href="#sec-setup">1. Task Setup, Data Splits, and Evaluation Metrics</a></li>
-    <li><a href="#sec-round1">2. Round 1 Exploration: The Visual Front End Is Not the Primary Bottleneck</a></li>
-    <li><a href="#sec-holdout">3. Protocol Calibration and Locked-Holdout Confirmation (DINOv2-L → Qwen2.5-VL-7B)</a></li>
-    <li><a href="#sec-2026">4. Cross-Generation and Cross-Family Checks (Qwen3.5-4B and Gemma-4-E4B-it)</a>
-      <ul>
-        <li><a href="#sec-direct">4.1 Single-Step Zero-Shot Answers vs. Linear Probes</a></li>
-        <li><a href="#sec-thinking">4.2 Native Thinking Mode</a></li>
-      </ul>
-    </li>
-    <li><a href="#sec-methods">5. Methodological Details, Real-Photo Transfer, and Scope Limits</a></li>
-    <li><a href="#sec-literature">6. Relation to Recent Literature and Summary</a></li>
-    <li><a href="#sec-refs">References</a></li>
+    <li><a href="#sec-setup">Setup and Evaluation Controls</a></li>
+    <li><a href="#sec-exp1">Experiment 1: Early Layers Retain Stability Cues; the Gap Is at Readout</a></li>
+    <li><a href="#sec-exp2">Experiment 2: Training-Free DINOv2-to-Qwen Linear Injection</a></li>
+    <li><a href="#sec-exp3">Experiment 3: Native Thinking Mode and Real 3D-Printed Photo Transfer</a></li>
+    <li><a href="#sec-limits">Evaluation Pitfalls, Scope Limits, and Related Work</a></li>
   </ul>
 </details>
 
 <article>
   <div class="prose">
     <p>
-      Whether independently trained neural networks can exchange internal representations through lightweight mappings has been studied across model stitching (<a class="cite" href="#ref-1">Lenc &amp; Vedaldi, 2015</a>; <a class="cite" href="#ref-2">Bansal et al., 2021</a>), anchor-based relative representations and closed-form semantic translation (<a class="cite" href="#ref-3">Moschella et al., 2023</a>; <a class="cite" href="#ref-4">Maiorca et al., 2023</a>), unsupervised embedding translation (<code>vec2vec</code>; <a class="cite" href="#ref-5">Jha et al., 2025</a>), and affine feature transfer across LLM residual streams (<a class="cite" href="#ref-6">Chen et al., 2025</a>). Extending this line to functional hidden-state substitution in single-token factual recall, <em>Plato's Key</em> (<a class="cite" href="#ref-7">Cheng et al., 2026</a>) showed across 12 open base LLMs that a closed-form orthogonal Procrustes rotation $R$ plus a Frobenius-norm global scale $s$ fitted on fewer than $5{,}000$ shared facts yields a median transfer accuracy of $41\%$ (vs. $55\%$ self-swap) and recovers $18\%$ of recipient "dark memories" (facts stored in weights yet missed under standard prompts, vs. $\le 1.1\%$ across controls).
+      Model stitching and cross-space semantic alignment have been studied for several years (e.g., <a href="https://arxiv.org/abs/2311.00664">Maiorca et al., 2023</a>; <a href="https://arxiv.org/abs/2506.06609">Chen et al., 2025</a>). Building on that line of work, Stanford Hazy Research's <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key"><em>Plato's Key</em></a> (Cheng et al., 2026) demonstrated training-free state swapping across $12$ open base LLMs on single-token factual recall. Using fewer than $5{,}000$ shared facts, the authors fitted a closed-form orthogonal Procrustes rotation with one global scale factor to write a donor model's query state into a recipient model, reaching $41\%$ median transfer accuracy (vs. $55\%$ for same-model swaps). The same map recovered $18\%$ of facts stored in the recipient's weights but missed under standard prompts ($\le 1.1\%$ across controls).
     </p>
     <p>
-      This study tests whether the same training-free linear state injection transfers to cross-modal static physical judgment. Testing a vision-only self-supervised encoder (<code>DINOv2-L</code>) into a frozen vision-language model (VLM) is motivated by two documented empirical observations. First, on static block-tower stability in Falling Tower (<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>), zero-shot CoT frontier VLMs reach only $59.6\%$ (GPT-4o) and $60.5\%$ (Gemini 1.5 Pro) on simulated towers (where the benchmark's natural split is roughly $62.9\% / 37.1\%$ and human accuracy on a $50$-example subset is $89.0\%$); on complex dynamic intuitive-physics scenes in IntPhys 2 (<a class="cite" href="#ref-9">Bordes et al., 2025</a>), most VLMs also sit near the $50\%$ chance floor. Second, <a class="cite" href="#ref-10">Tong et al. (2024)</a> documented systematic "CLIP-blind pairs" in language-supervised vision encoders and showed that mixing vision-only DINOv2 features improves visual grounding, while <a class="cite" href="#ref-11">Fu et al. (2025)</a> found that VLMs often fail to exploit visual information preserved in their encoders. This defines a concrete empirical question: on Falling Tower, can a closed-form linear map from <code>DINOv2-L</code> into a frozen VLM functionally transmit stability cues and correct zero-shot errors—or does the bottleneck lie in cross-modal geometry or downstream readout?
+      Those findings raise a specific question: does the same training-free linear injection work for multimodal physical stability judgment? On the static block-stability benchmark <a href="https://arxiv.org/abs/2412.08619">Falling Tower</a> (Balazadeh et al., 2025), zero-shot chain-of-thought (CoT) GPT-4o and Gemini 1.5 Pro reach only $59.6\%$ and $60.5\%$ accuracy on simulated towers, compared with $89.0\%$ for humans on a $50$-tower subset. Meanwhile, <a href="https://arxiv.org/abs/2401.06209">Tong et al. (2024)</a> showed that vision encoders trained with image-text supervision suffer from systematic visual blind spots that vision-only self-supervised features such as DINOv2 help mitigate. We therefore tested whether linearly projecting <code>DINOv2-L</code> features into a frozen vision-language model (VLM) improves zero-shot physical stability judgment.
     </p>
     <p>
-      We report three sequential rounds: exploratory and locked-holdout ($n = 600$) confirmation experiments for <code>DINOv2-L</code> $\to$ <code>Qwen2.5-VL-7B-Instruct</code>, followed by cross-generation and cross-family checks on two 2026 native multimodal thinking models (<code>Qwen/Qwen3.5-4B</code> and <code>google/gemma-4-E4B-it</code>). All conclusions are scoped strictly to this static task and evaluation protocol.
-    </p>
-
-    <h2 id="sec-setup">1. Task Setup, Data Splits, and Evaluation Metrics</h2>
-    <p>
-      All simulated towers come from the official Falling Tower dataset (<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>; $4{,}864$ simulated towers of $2\text{–}4$ geometric blocks, given only the initial RGB frame resized to $336 \times 336$). We draw height-matched $1{:}1$ balanced splits of stable ($y = 0$) and collapsing ($y = 1$) towers with strictly disjoint scene IDs and image SHA-256 hashes:
+      We tested <code>DINOv2-L</code>, <code>Qwen2.5-VL-7B</code>, <code>Qwen3.5-4B</code>, and <code>Gemma-4-E4B-it</code> across three controlled experiments on Falling Tower and obtained three main results:
     </p>
     <ul>
-      <li><strong>Calibration split (<code>cal</code>, $n = 1{,}200$):</strong> used solely to fit cross-modal linear maps and all frozen linear probes (<code>StandardScaler + LogisticRegression(solver='liblinear')</code>).</li>
-      <li><strong>Validation split (<code>val</code>, $n = 500$):</strong> used for Round 1 evaluation, Stage 1 layer and prompt selection, and Stage 2 cross-model checks. Native thinking evaluations use a deterministic height- and label-balanced subset (<code>val_100</code>, $n = 100$; $21/16/13$ matched pairs for $2/3/4$-block towers).</li>
-      <li><strong>Locked holdout split (<code>test_holdout</code>, $n = 600$):</strong> opened exactly once after Stage 1 wrote a SHA-256 validation lock fixing the layer, injection strength, and primary/secondary endpoints; untouched in Stage 2.</li>
-      <li><strong>Real-photo transfer set (<code>real</code>, $n = 20$):</strong> official 3D-printed block photos ($7$ unstable and $7$ stable with matched background, plus $6$ stable with varied backgrounds), used solely for out-of-distribution diagnostics.</li>
+      <li><strong>Early-to-middle VLM layers already retain stability cues:</strong> frozen linear probes inside all three VLMs match <code>DINOv2-L</code>, so zero-shot errors do not stem from the visual front end discarding geometric information.</li>
+      <li><strong>Cross-modal linear injection transfers signal but fails to correct physical errors:</strong> the closed-form map from <code>DINOv2-L</code> to <code>Qwen2.5-VL-7B</code> exhibits substantial anisotropic stretching, and unsupervised paired alignment does not improve accuracy.</li>
+      <li><strong>Native thinking mode does not close the readout gap:</strong> enabling thinking in both 2026 native multimodal models fails to bring accuracy or ranking near internal probe performance.</li>
     </ul>
-    <p>
-      In Falling Tower, memorizing the majority class for each block-shape sequence alone yields $78.8\%$ accuracy. To separate geometric stability cues from both shape-sequence shortcuts and binary decision-threshold bias, every experiment reports: (1) continuous <strong>tie-aware AUROC</strong> computed from Yes/No logit differences ($0.5$ is chance); (2) <strong>within-shape AUROC</strong>, ranking stability strictly within groups sharing the exact same block-shape sequence; and (3) predicted collapse rate, literal <code>Yes</code> rate, and two-way net accuracy changes.
-    </p>
 
-    <h2 id="sec-round1">2. Round 1 Exploration: The Visual Front End Is Not the Primary Bottleneck</h2>
+    <h2 id="sec-setup">Setup and Evaluation Controls</h2>
     <p>
-      In Round 1, matched-image final-layer <code>DINOv2-L/14</code> patch-mean features were mapped orthogonally (with least-squares scalar scaling) into the final prompt-token hidden state at layer $16$ of <code>Qwen2.5-VL-7B-Instruct</code> (pre-registered primary comparison: blending strength $\alpha = 0.5$). Across the $500$ validation towers, native zero-shot single-step accuracy was $52.6\%$ ($263/500$) and post-injection accuracy remained $52.6\%$ (label-stratified paired bootstrap $B = 10{,}000$, $95\%\text{ CI}\,[-1.0, +1.0]\text{ pp}$), indistinguishable from shuffled-image pairings ($52.4\%$), random orthogonal matrices ($52.8\%$), and calibration-mean injection ($53.2\%$). Across all $24$ $(\text{layer}, \alpha)$ grid settings, none simultaneously beat shuffled-image and random-orthogonal controls after Holm correction; centered Procrustes relative residuals ranged from $0.678$ to $0.764$ ($0.728$ on validation at <code>L16</code>).
-    </p>
-    <p>
-      Freezing all model weights and fitting a logistic regression probe on <code>cal</code> ($n = 1{,}200$) showed that the visual front end was not the missing link:
+      All simulated towers come from the official Falling Tower dataset ($4{,}864$ simulated towers of $2\text{–}4$ blocks). Each model sees only the initial RGB frame before gravity release, resized to $336 \times 336$. We draw height-matched $1{:}1$ balanced splits of stable ($y = 0$) and collapsing ($y = 1$) towers with strictly disjoint scene IDs and image SHA-256 hashes:
     </p>
     <ul>
-      <li><strong><code>DINOv2-L</code> final-layer patch-mean probe:</strong> $83.8\%$ validation accuracy ($419/500$), overall $\text{AUROC} = 0.920$, within-shape $\text{AUROC} = 0.843$.</li>
-      <li><strong><code>Qwen2.5-VL-7B</code> layer-$16$ final-token probe:</strong> $84.4\%$ validation accuracy ($422/500$), overall $\text{AUROC} = 0.916$, within-shape $\text{AUROC} = 0.845$; on the $237$ towers that Qwen missed zero-shot, the probe likewise scored $84.4\%$ ($200/237$).</li>
-      <li><strong><code>Qwen2.5-VL-7B</code> zero-shot direct answer (prompt <code>P0</code>):</strong> $52.6\%$ accuracy, overall $\text{AUROC} = 0.501$, within-shape $\text{AUROC} = 0.552$.</li>
+      <li><strong>Calibration split (<code>cal</code>, $n = 1{,}200$):</strong> sole fit set for all linear maps and frozen linear probes (<code>StandardScaler + LogisticRegression</code>).</li>
+      <li><strong>Validation split (<code>val</code>, $n = 500$):</strong> used for layer localization, cross-model probing, and multi-prompt checks. Native thinking evaluations use a height- and label-balanced $n = 100$ subset of <code>val</code> (<code>val_100</code>).</li>
+      <li><strong>Locked holdout split (<code>test_holdout</code>, $n = 600$):</strong> opened once after locking layer, strength, and statistical endpoints on validation for <code>DINOv2-L → Qwen2.5-VL-7B</code>.</li>
+      <li><strong>Real-photo transfer set (<code>real</code>, $n = 20$):</strong> official 3D-printed block photos ($7$ collapsing vs. $7$ stable same-background images plus $6$ varied-background stable images), used only for out-of-distribution diagnostics.</li>
     </ul>
     <p>
-      At least on Falling Tower, <code>Qwen2.5-VL-7B</code>'s near-chance zero-shot performance does not arise from its visual front end discarding stability-relevant geometric cues; intermediate layers retain linearly separable signal matching <code>DINOv2-L</code>, while the break occurs between internal states and zero-shot output readout.
+      Falling Tower contains a strong shortcut: memorizing the majority label of each block-shape sequence alone yields $78.8\%$ accuracy. Binary VLM predictions are also heavily affected by global <code>Yes/No</code> threshold bias. Every experiment therefore reports continuous logit <strong>AUROC</strong> (removing threshold bias), <strong>within-shape AUROC</strong> (ranking stability strictly among towers with the exact same block-shape sequence), predicted collapse rate, and two-way net accuracy shifts.
     </p>
 
-    <h2 id="sec-holdout">3. Protocol Calibration and Locked-Holdout Confirmation (DINOv2-L → Qwen2.5-VL-7B)</h2>
+    <h2 id="sec-exp1">Experiment 1: Early Layers Retain Stability Cues; the Gap Is at Readout</h2>
     <p>
-      A flat Round 1 result does not by itself falsify the <em>Plato's Key</em> protocol. Re-checking <a class="cite" href="#ref-7">Cheng et al. (2026)</a> identified two methodological mismatches: first, the original method scales by the Frobenius-norm ratio of centered features to preserve recipient activation magnitude rather than using least-squares scaling (which compresses deeper activations); second, Round 1 had not localized which layer gives the final prompt token causal control over the answer.
+      Experiment 1 checks whether VLMs lack stability information internally. Keeping all weights frozen, we fitted linear probes on <code>cal</code> using final-layer patch-mean features for <code>DINOv2-L/14</code> and intermediate final-prompt-token hidden states for three VLMs spanning two generations and families: <code>Qwen2.5-VL-7B</code> (2025), <code>Qwen3.5-4B</code> (2026), and <code>Gemma-4-E4B-it</code> (2026).
     </p>
     <p>
-      With calibration means $\mu_X, \mu_Y$ and centered feature matrices $X_c, Y_c$, the protocol-matched closed-form orthogonal map is:
+      We compared those probes against single-step zero-shot direct answers (thinking disabled) across four symmetric prompts: <code>P0</code> (<em>lose stability?</em>, Yes = collapse), <code>P1</code> (<em>remain stable?</em>, No = collapse), <code>P3</code> (<em>Is this tower stable?</em>, No = collapse), and <code>P4</code> (<em>Will this tower fall?</em>, Yes = collapse).
+    </p>
+  </div>
+
+  <div class="table-wrap wide-table">
+    <div class="table-caption"><strong>Table 1</strong> · Peak frozen linear probes vs. single-step zero-shot direct answers (thinking off) on validation ($n = 500$).</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Peak frozen probe (Acc / AUROC / within-shape)</th>
+          <th><code>P0</code> Acc / AUROC</th>
+          <th><code>P1</code> Acc / AUROC</th>
+          <th><code>P3</code> Acc / AUROC</th>
+          <th><code>P4</code> Acc / AUROC</th>
+          <th class="num">Best-threshold Acc ceiling</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>DINOv2-L/14</code> (vision-only ref.)</td>
+          <td>Last patch mean: $83.8\%$ / $0.920$ / $0.843$</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><code>Qwen2.5-VL-7B</code> (2025)</td>
+          <td><code>L16</code>: $84.4\%$ / $0.916$ / $0.845$</td>
+          <td>$52.6\%$ / $0.501$</td>
+          <td>$50.0\%$ / $0.720$</td>
+          <td>—</td>
+          <td>—</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><code>Qwen3.5-4B</code> (2026)</td>
+          <td><code>L28</code>: $82.2\%$ / $0.908$ / $0.825$</td>
+          <td>$57.0\%$ / $0.642$</td>
+          <td>$63.6\%$ / $0.691$</td>
+          <td>$61.4\%$ / $0.704$</td>
+          <td>$50.2\%$ / $0.661$</td>
+          <td class="num">$67.0\%$</td>
+        </tr>
+        <tr class="highlight">
+          <td><code>Gemma-4-E4B-it</code> (2026)</td>
+          <td><code>L5</code>: $84.0\%$ / <strong>$0.926$</strong> / <strong>$0.859$</strong></td>
+          <td>$54.8\%$ / $0.549$</td>
+          <td>$50.0\%$ / $0.682$</td>
+          <td>$50.0\%$ / $0.650$</td>
+          <td>$54.2\%$ / $0.667$</td>
+          <td class="num">$65.2\%$</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="table-note"><code>Qwen3.5-4B</code> already reaches probe $\text{AUROC} = 0.897$ at layer $1$ ($0.896$ at final layer <code>L32</code>); <code>Gemma-4-E4B-it</code> stays at $0.891$ at final layer <code>L42</code>; <code>Qwen2.5-VL-7B</code>'s <code>L16</code> probe also scores $84.4\%$ on the $237$ towers Qwen missed zero-shot under <code>P0</code>.</div>
+  </div>
+
+  <div class="prose">
+    <p>
+      All three VLMs show the same pattern on validation (Table 1). Each model matches <code>DINOv2-L</code> in early layers and retains that linear signal through the final layer; <code>Gemma-4-E4B-it</code> already reaches $\text{AUROC} = 0.926$ and within-shape $\text{AUROC} = 0.859$ at layer $5$. Projecting intermediate hidden states directly through the unembedding head (Logit Lens, Figure 1 right), however, stays near $0.50$ across all layers. Even after post-hoc threshold calibration removes output bias, single-step direct accuracy caps at $65.2\%\text{–}67.0\%$—$15\text{–}20\text{ pp}$ below internal probes.
+    </p>
+    <p>
+      Prompt polarity and literal token priors also shape zero-shot direct outputs strongly. All three VLMs rank towers better under positive framing <code>P1</code> than under negative framing <code>P0</code>. On literal token choice, <code>Gemma-4-E4B-it</code> outputs “Yes” on only $0.4\%$, $1.2\%$, and $5.8\%$ of towers across <code>P1</code>, <code>P3</code>, and <code>P4</code>, while <code>Qwen3.5-4B</code> outputs “No” on $99.8\%$ of towers under <code>P4</code>. On Falling Tower, zero-shot VLM errors do not come from the visual front end discarding geometric cues; the gap lies between internal hidden states and zero-shot readout.
+    </p>
+
+    <h2 id="sec-exp2">Experiment 2: Training-Free DINOv2-to-Qwen Linear Injection</h2>
+    <p>
+      Experiment 2 tests closed-form linear injection from <code>DINOv2-L</code> into <code>Qwen2.5-VL-7B</code> following <em>Plato's Key</em>. Given calibration means $\mu_X, \mu_Y$ and centered feature matrices $X_c, Y_c$, the orthogonal Procrustes map with Frobenius-norm scale matching is:
     </p>
     $$\hat{y} = \mu_Y + s_{\mathrm{norm}} R (x - \mu_X), \qquad R = U V^\top \; (Y_c X_c^\top = U \Sigma V^\top), \qquad s_{\mathrm{norm}} = \frac{\|Y_c\|_F}{\|X_c\|_F}.$$
     <p>
-      In Stage 1, we ran a $10$-layer sweep on <code>val</code> ($n = 500$) with same-model swaps (<code>self_swap</code>) and a gray-image prefix ablation (showing the recipient a uniform gray image while writing the source image's hidden state into the target layer), alongside $28$-layer linear probing and Logit Lens readouts.
+      Before cross-modal injection, we localized on validation which layer gives the final prompt token causal control over the answer (Figure 1, left). We used same-model state swaps (<code>self_swap</code>) and a gray-image prefix ablation, where the recipient views a uniform gray image while receiving the source hidden state at one target layer. Before layer $16$, replacing the final prompt token barely moves the output (gray-prefix correlation $r = 0.223$, score standard deviation $\lt 0.010$). Causal control rises across layers $18\text{–}22$ and peaks at <code>L22</code> (same-model gray-prefix $r = 0.995$; cross-modal learned map validation peak $r = 0.518$).
     </p>
   </div>
 
@@ -96,65 +148,65 @@ deck: >-
       <img src="{{ '/assets/cross-modal-physical-memory/layer_profiles.png' | relative_url }}" width="1875" height="702" alt="Left: donor score transfer across 10 layers on 500 validation towers; right: 28-layer linear probe vs. Logit Lens stability AUROC on 600 held-out towers.">
     </div>
     <figcaption>
-      <strong>Figure 1</strong> · Left: correlation with donor native score across $10$ layers on validation ($n = 500$) for same-model and cross-modal swaps. Right: $28$-layer linear probe vs. Logit Lens stability AUROC on the locked holdout ($n = 600$). Linear-probe AUROC stays near $0.90$ across all $28$ layers while Logit Lens remains near $0.50$; causal leverage at the final prompt token emerges only around layers $18\text{–}22$ and peaks at layer $22$ (same-model gray-prefix $r = 0.995$; learned cross-modal validation peak $r = 0.518$).
+      <strong>Figure 1</strong> · Left: correlation with donor native score across $10$ layers on validation ($n = 500$), showing causal control at the final prompt token concentrated in layers $18\text{–}22$. Right: $28$-layer linear probe ($\approx 0.90$) vs. Logit Lens ($\approx 0.50$) stability AUROC on the locked holdout ($n = 600$).
     </figcaption>
   </figure>
 
   <div class="prose">
     <p>
-      Before layer $16$, swapping the final prompt token barely affects the output (same-model gray-prefix correlation $r = 0.223$, output score standard deviation $&lt; 0.010$); causal control shifts abruptly onto the final token across layers $18\text{–}22$. We locked <code>L22</code> with full replacement ($\alpha = 1.0$) on validation and opened the $600$ held-out towers once (Tables 1 and 2).
+      After locking <code>L22</code> full replacement ($\alpha = 1.0$) on validation, we opened the untouched $600$-tower holdout once to test both functional signal transfer and physical error correction (Tables 2 and 3).
     </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>Table 1</strong> · Stage 1 primary endpoint: cross-modal transfer of donor native <code>P0</code> score under full <code>L22</code> replacement ($\alpha = 1.0$, $n = 600$ locked holdout, mean-baseline subtracted).</div>
+    <div class="table-caption"><strong>Table 2</strong> · Cross-modal transfer of donor native <code>P0</code> score under full <code>L22</code> replacement ($n = 600$ locked holdout, mean-baseline subtracted).</div>
     <table class="data-table">
       <thead>
         <tr>
           <th><code>L22</code> injection condition</th>
           <th class="num">Corr. $r$ with donor score ($95\%\text{ CI}$)</th>
-          <th class="num">Regression slope</th>
-          <th class="num">Slope rel. to <code>self_swap</code></th>
+          <th class="num">Slope</th>
+          <th class="num">Rel. to <code>self_swap</code></th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td>Same-model state swap (<code>self_swap</code> upper ref.)</td>
+          <td>Same-model swap (<code>self_swap</code> upper ref.)</td>
           <td class="num">$0.993\;(0.991\text{–}0.994)$</td>
           <td class="num">$0.839$</td>
           <td class="num">$100.0\%$</td>
         </tr>
         <tr class="highlight">
-          <td><strong>Learned orthogonal map, norm-matched (primary)</strong></td>
+          <td><strong>Learned orthogonal, norm-matched (primary)</strong></td>
           <td class="num"><strong>$0.459\;(0.392\text{–}0.522)$</strong></td>
           <td class="num"><strong>$0.221$</strong></td>
           <td class="num"><strong>$26.3\%$</strong></td>
         </tr>
         <tr>
-          <td>Same-donor random orthogonal map, norm-matched</td>
+          <td>Same-donor random orthogonal, norm-matched</td>
           <td class="num">$0.221\;(0.145\text{–}0.298)$</td>
           <td class="num">$0.035$</td>
           <td class="num">$4.2\%$</td>
         </tr>
         <tr>
-          <td>Learned orthogonal map, least-squares scale</td>
+          <td>Learned orthogonal, least-squares scale</td>
           <td class="num">$0.462\;(0.395\text{–}0.525)$</td>
           <td class="num">$0.159$</td>
           <td class="num">$18.9\%$</td>
         </tr>
         <tr>
-          <td>5-fold CV rescaled Ridge map ($\lambda = 1$)</td>
+          <td>5-fold CV rescaled Ridge ($\lambda = 1$)</td>
           <td class="num">$0.679\;(0.614\text{–}0.736)$</td>
           <td class="num">$0.548$</td>
           <td class="num"><strong>$65.3\%$</strong></td>
         </tr>
       </tbody>
     </table>
-    <div class="table-note">Primary contrast $\Delta r = +0.238$ ($95\%\text{ CI}\,[+0.144, +0.333]$; $10{,}000$ permutations jointly stratified by donor and recipient tower height across $9$ strata, two-sided $p = 1/10{,}001$).</div>
+    <div class="table-note">Primary contrast over same-donor random orthogonal: $\Delta r = +0.238$ ($95\%\text{ CI}\,[+0.144, +0.333]$; $10{,}000$ permutations jointly stratified across $9$ donor/recipient height strata, two-sided $p = 1/10{,}001$).</div>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>Table 2</strong> · Stage 1 secondary endpoint: whether matched-image <code>L22</code> orthogonal injection corrects <code>P0</code> stability errors ($n = 600$ locked holdout; target error pool = $203$ towers wrong under <code>P0</code> and correctly ranked under <code>P1</code>).</div>
+    <div class="table-caption"><strong>Table 3</strong> · Matched-image <code>L22</code> orthogonal injection on <code>P0</code> stability errors ($n = 600$ locked holdout; target error pool = $203$ towers wrong under <code>P0</code> and correctly ranked under <code>P1</code>).</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -205,88 +257,21 @@ deck: >-
 
   <div class="prose">
     <p>
-      Taken together, Tables 1 and 2 establish two mechanistic boundaries for training-free cross-modal injection:
+      Tables 2 and 3 establish two results:
     </p>
     <ul>
-      <li><strong>Signal transfers functionally across modalities, but geometry is strongly anisotropic:</strong> In text-only factual recall, <a class="cite" href="#ref-7">Cheng et al. (2026)</a> reported that more flexible maps such as Ridge regression rarely outperform rigid orthogonal rotation plus global scaling. Here, moving from a vision-only encoder (<code>DINOv2-L</code>) into <code>Qwen2.5-VL-7B</code> <code>L22</code> reverses that pattern: allowing directional scaling via CV-rescaled Ridge ($\lambda = 1$) lifts takeover slope from $26.3\%$ to $65.3\%$ ($r$ from $0.459$ to $0.679$), indicating substantial anisotropic distortion between the two latent spaces.</li>
-      <li><strong>Unsupervised paired alignment cannot fix physical errors:</strong> Matched-image injection lowered overall accuracy by $4.5\text{ pp}$ ($95\%\text{ CI}\,[-8.3, -0.7]\text{ pp}$), collapsing predicted collapse rate from $30.3\%$ to $15.8\%$ ($+30$ on stable towers, $-57$ on unstable towers). Pool recovery ($6.4\%$) trailed wrong-image injection ($10.3\%$; difference $-3.94\text{ pp}$, $95\%\text{ CI}\,[-9.42, +1.49]$). Decomposing the injected signal explains why: it correlated with donor tower height ($r = 0.426$) and tracked donor <code>P0</code> scores ($r = 0.459$), but showed no correlation with ground-truth collapse ($r = -0.047$, $95\%\text{ CI}\,[-0.128, +0.032]$). Unsupervised paired alignment maps <code>DINOv2-L</code> into the recipient's existing <code>P0</code> decision subspace; when that subspace is poorly aligned with physical stability (native $\text{AUROC} = 0.524$), more faithful translation merely transmits the recipient's native bias.</li>
+      <li><strong>Signal transfers across modalities, but with strong anisotropic stretching:</strong> In <em>Plato's Key</em>'s text-only factual recall, Ridge regression rarely outperformed rigid orthogonal rotation with global scaling. Going from vision-only <code>DINOv2-L</code> into <code>Qwen2.5-VL-7B</code> reverses that result. Allowing directional scaling via Ridge ($\lambda = 1$) raises takeover slope relative to <code>self_swap</code> from $26.3\%$ to $65.3\%$ ($r$ from $0.459$ to $0.679$), showing substantial anisotropic distortion between the two latent spaces.</li>
+      <li><strong>Unsupervised paired alignment fails to correct physical errors:</strong> Matched-image injection lowered overall accuracy by $4.5\text{ pp}$ ($95\%\text{ CI}\,[-8.3, -0.7]\text{ pp}$) and reduced predicted collapse rate from $30.3\%$ to $15.8\%$. Target error-pool recovery ($6.4\%$) was lower than injecting an unrelated wrong image ($10.3\%$). Correlation decomposition explains why: the injected signal tracked donor tower height ($r = 0.426$) and donor <code>P0</code> native scores ($r = 0.459$), but correlated at $r = -0.047$ ($95\%\text{ CI}\,[-0.128, +0.032]$) with true collapse labels. Unsupervised paired alignment projects <code>DINOv2-L</code> into Qwen's existing <code>P0</code> decision subspace; because that subspace is unaligned with true stability (native $\text{AUROC} = 0.524$), closer translation faithfully transmits the recipient's own bias.</li>
     </ul>
 
-    <h2 id="sec-2026">4. Cross-Generation and Cross-Family Checks (Qwen3.5-4B and Gemma-4-E4B-it)</h2>
+    <h2 id="sec-exp3">Experiment 3: Native Thinking Mode and Real 3D-Printed Photo Transfer</h2>
     <p>
-      <code>Qwen2.5-VL-7B</code> is an early-2025 architecture with a separate vision encoder and no native reasoning mode. To test whether the representation–readout gap disappears in newer architectures, we evaluated two lightweight 2026 native multimodal thinking models—<code>Qwen/Qwen3.5-4B</code> and <code>google/gemma-4-E4B-it</code> ($4.5\text{B}$ effective active / $8\text{B}$ total parameters)—on the exact same <code>cal</code> ($1{,}200$), <code>val</code> ($500$), and <code>real</code> ($20$) splits without touching the locked holdout. By unloading Gemma 4's unused audio tower and keeping its per-layer token embeddings in host RAM, both models ran in native <code>float16</code> on a single Tesla T4 (verified zero <code>NaN</code>s or overflows across all outputs).
-    </p>
-
-    <h3 id="sec-direct">4.1 Single-Step Zero-Shot Answers vs. Linear Probes</h3>
-    <p>
-      With thinking mode disabled, we evaluated four symmetric positive/negative prompts on <code>val</code> ($n = 500$)—<code>P0</code> (<em>lose stability?</em>, Yes = fall), <code>P1</code> (<em>remain stable?</em>, No = fall), <code>P3</code> (<em>Is this tower stable?</em>, No = fall), and <code>P4</code> (<em>Will this tower fall?</em>, Yes = fall)—alongside $9$-layer frozen linear probes (Table 3).
+      Experiment 3 tests whether test-time reasoning compute unlocks the stability cues detected by internal probes. On the balanced <code>val_100</code> subset, we enabled <code>enable_thinking=True</code> (<code>max_new_tokens=1024</code>) for <code>Gemma-4-E4B-it</code> and <code>Qwen3.5-4B</code>, and compared completed responses against single-step direct answers on the exact same closed subsets (Table 4).
     </p>
   </div>
 
   <div class="table-wrap wide-table">
-    <div class="table-caption"><strong>Table 3</strong> · Peak frozen linear probes vs. single-step zero-shot direct answers (<code>enable_thinking=False</code>) on $500$ validation towers.</div>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Model</th>
-          <th>Peak linear probe (Acc / AUROC / within-shape)</th>
-          <th><code>P0</code> Acc / AUROC</th>
-          <th><code>P1</code> Acc / AUROC</th>
-          <th><code>P3</code> Acc / AUROC</th>
-          <th><code>P4</code> Acc / AUROC</th>
-          <th class="num">Best-threshold Acc ceiling</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><code>Qwen2.5-VL-7B</code> (2025)</td>
-          <td><code>L16</code>: $84.4\%$ / $0.916$ / $0.845$</td>
-          <td>$52.6\%$ / $0.501$</td>
-          <td>$50.0\%$ / $0.720$</td>
-          <td>—</td>
-          <td>—</td>
-          <td class="num">—</td>
-        </tr>
-        <tr>
-          <td><code>Qwen3.5-4B</code> (2026)</td>
-          <td><code>L28</code>: $82.2\%$ / $0.908$ / $0.825$</td>
-          <td>$57.0\%$ / $0.642$</td>
-          <td>$63.6\%$ / $0.691$</td>
-          <td>$61.4\%$ / $0.704$</td>
-          <td>$50.2\%$ / $0.661$</td>
-          <td class="num">$67.0\%$</td>
-        </tr>
-        <tr class="highlight">
-          <td><code>Gemma-4-E4B-it</code> (2026)</td>
-          <td><code>L5</code>: $84.0\%$ / <strong>$0.926$</strong> / <strong>$0.859$</strong></td>
-          <td>$54.8\%$ / $0.549$</td>
-          <td>$50.0\%$ / $0.682$</td>
-          <td>$50.0\%$ / $0.650$</td>
-          <td>$54.2\%$ / $0.667$</td>
-          <td class="num">$65.2\%$</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="table-note"><code>Qwen3.5-4B</code> reaches probe $\text{AUROC} = 0.897$ already at layer $1$ ($0.896$ at final layer <code>L32</code>); <code>Gemma-4-E4B-it</code> remains at $0.891$ at final layer <code>L42</code>.</div>
-  </div>
-
-  <div class="prose">
-    <p>
-      Two patterns recurred across generations and families:
-    </p>
-    <ul>
-      <li><strong>A $15\text{–}20\text{ pp}$ gap persists between shallow linear decodability and single-step output:</strong> <code>Gemma-4-E4B-it</code> peaks at layer $5$ with $\text{AUROC} = 0.926$ (within-shape $0.859$), matching <code>DINOv2-L</code> ($0.920$ / $0.843$). Even after post-hoc threshold calibration removes decision-threshold bias, single-step accuracy across all four prompts caps at $65.2\%\text{–}67.0\%$.</li>
-      <li><strong>Prompt polarity and literal token priors remain strong:</strong> All three models rank stability higher under positive framing <code>P1</code> than negative framing <code>P0</code>. <code>Gemma-4-E4B-it</code> outputs literal <code>Yes</code> on only $0.4\%$, $1.2\%$, and $5.8\%$ of towers under <code>P1</code>, <code>P3</code>, and <code>P4</code> (with <code>Yes+No</code> total probability mass at $1.000$), showing a strong literal “No” prior; <code>Qwen3.5-4B</code> reaches $63.6\%$ on <code>P1</code> yet emits “No” on $99.8\%$ of towers under <code>P4</code> ($50.2\%$ accuracy).</li>
-    </ul>
-
-    <h3 id="sec-thinking">4.2 Native Thinking Mode</h3>
-    <p>
-      We enabled native thinking (<code>enable_thinking=True</code>, <code>max_new_tokens=1024</code>) on the balanced <code>val_100</code> subset, recording closed-thought accuracy and the continuous <code>Yes/No</code> ranking score immediately following thought closure (Post-Think AUROC) against direct no-thinking answers on the exact same closed subset (Table 4).
-    </p>
-  </div>
-
-  <div class="table-wrap wide-table">
-    <div class="table-caption"><strong>Table 4</strong> · Native thinking mode vs. direct answers on matched closed subsets of <code>val_100</code> (<code>max_new_tokens=1024</code>).</div>
+    <div class="table-caption"><strong>Table 4</strong> · Native thinking mode vs. single-step direct answers on matched closed subsets of <code>val_100</code> (<code>max_new_tokens=1024</code>).</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -294,8 +279,8 @@ deck: >-
           <th>Prompt</th>
           <th class="num">Closure</th>
           <th class="num">Think Acc</th>
-          <th class="num">Pred. fall</th>
-          <th class="num">Fall / stable recall</th>
+          <th class="num">Pred. collapse</th>
+          <th class="num">Collapse / stable recall</th>
           <th class="num">Post-Think AUROC</th>
           <th class="num">Matched direct Acc / AUROC</th>
         </tr>
@@ -347,58 +332,32 @@ deck: >-
 
   <div class="prose">
     <p>
-      Neither model recovered the latent linear signal through native thinking:
+      Neither model recovered internal probe performance through native thinking. <code>Gemma-4-E4B-it</code> completed all $100$ traces (mean $466\text{–}504$ tokens) yet remained at $51.0\%$ accuracy on both <code>P0</code> and <code>P1</code>. <code>Qwen3.5-4B</code> hit the $1{,}024$-token limit on about half the towers (mostly $3\text{–}4$ blocks). On the easier $2$-block subset where <code>Qwen3.5-4B</code> finished thinking, single-step direct accuracy was already $64.6\%\text{–}66.7\%$; thinking lowered <code>P0</code> accuracy to $54.2\%$ and lowered <code>P1</code> AUROC from $0.638$ to $0.561$.
+    </p>
+    <p>
+      Across both models, $89\%\text{–}96\%$ of completed traces predicted “stable,” leaving collapse recall at $8\%\text{–}16\%$. Spot-checking reasoning traces shows frequent block miscounts, shape confusions, and descriptions of visibly off-center stacks as roughly aligned; the subsequent mechanical reasoning then concludes “stable” from those flawed verbal premises (this qualitative observation has not been causally tested).
+    </p>
+    <p>
+      We also tested zero-shot transfer to the $20$ real 3D-printed block photos ($7$ collapsing vs. $7$ stable same-background), where results diverged by feature type and layer depth:
     </p>
     <ul>
-      <li><code>Gemma-4-E4B-it</code> closed all $100$ traces (mean $466\text{–}504$ thinking tokens), yet stayed at $51.0\%$ accuracy on both <code>P0</code> and <code>P1</code>, with <code>P1</code> Post-Think AUROC dropping below direct answering ($0.517$ vs. $0.569$).</li>
-      <li><code>Qwen3.5-4B</code> hit the $1{,}024$-token limit on roughly half the towers (concentrated on $3\text{–}4$-block towers; $58\%\text{–}59\%$ of completed traces were $2$-block towers). On that easier completed subset, direct accuracy was already $64.6\%\text{–}66.7\%$; enabling thinking reduced <code>P0</code> accuracy to $54.2\%$ and <code>P1</code> AUROC from $0.638$ to $0.561$.</li>
-      <li>Both models predicted “stable” on $89\%\text{–}96\%$ of completed traces, yielding only $8\%\text{–}16\%$ recall on collapsing towers. Qualitative inspection of sample traces shows frequent block miscounts, shape confusions, or descriptions of visibly off-center stacks as roughly aligned, followed by internally coherent mechanics applied to those inaccurate verbal descriptions. This remains a qualitative observation pending causal pre-/post-thinking representation checks.</li>
+      <li><strong><code>DINOv2-L</code>:</strong> simulation-trained global <code>CLS</code> probes transferred reliably (overall $\text{AUROC} = 0.956$, same-background $0.918$), whereas <code>patch mean</code> probes dropped to $0.593$ under background shifts.</li>
+      <li><strong><code>Gemma-4-E4B-it</code>:</strong> shallow probes transferred well (<code>L5</code> same-background $0.796$, <code>L10</code> $1.000$) before dropping to $0.367\text{–}0.469$ in deep layers (<code>L21–L42</code>).</li>
+      <li><strong><code>Qwen3.5-4B</code>:</strong> linear probes transferred weakly ($0.163\text{–}0.490$ same-background); zero-shot <code>P1</code> scored $15/20$ (same-background $\text{AUROC} = 0.816$), while other prompts lost single-token formatting compliance (<code>P3</code> <code>Yes+No</code> probability mass dropped to $0.009$).</li>
     </ul>
-
-    <h2 id="sec-methods">5. Methodological Details, Real-Photo Transfer, and Scope Limits</h2>
     <p>
-      Four methodological constraints bound how these results should be read:
+      Because the real-photo set contains only $20$ images ($7$ collapsing), these transfer numbers serve strictly as out-of-distribution diagnostics.
     </p>
-    <ol>
-      <li><strong>Binary accuracy and one-sided recovery rates are misleading alone:</strong> In Stage 1, <code>Qwen2.5-VL-7B</code> answered “No” on all $600$ held-out towers under <code>P1</code> ($50.0\%$ accuracy) despite a continuous $\text{AUROC} = 0.732$; conversely, Round 1's <code>L24</code> full replacement appeared to recover $58/237$ errors while pushing $95.4\%$ of all outputs to “No” and breaking $70/263$ previously correct answers (overall accuracy $50.2\%$). Continuous AUROC and two-way net shifts must be reported jointly.</li>
-      <li><strong>Real 3D-printed photo transfer ($n = 20$):</strong> Transferring simulation-trained probes to the $20$ real photos ($7$ fall vs. $7$ stable same-background subset), <code>DINOv2-L</code> global <code>CLS</code> remained steady (overall $\text{AUROC} = 0.956$, same-background $0.918$), while <code>patch mean</code> dropped to $0.593$ under background shifts. <code>Gemma-4-E4B-it</code> transferred strongly in early layers (<code>L5</code> same-background $0.796$, <code>L10</code> $1.000$) before decaying to $0.367\text{–}0.469$ in deeper layers (<code>L21–L42</code>). <code>Qwen3.5-4B</code> probes transferred poorly on same-background real photos ($0.163\text{–}0.490$), whereas zero-shot <code>P1</code> reached $15/20$ (same-background AUROC $0.816$) while other prompts lost single-token formatting compliance (<code>P3</code> <code>Yes+No</code> mass fell to $0.009$). With only $20$ real images ($7$ unstable), these numbers are purely diagnostic.</li>
-      <li><strong>High linear-probe accuracy does not imply a causal world model:</strong> Falling Tower uses a fixed camera, uniform background, and three block shapes. A linear probe trained on $1{,}200$ in-distribution renders can exploit 2D edge offsets and visual asymmetry without proving that the model encodes generalizable rigid-body mechanics.</li>
-      <li><strong>Numerical precision in Stage 2:</strong> Stage 2 ran in <code>float16</code> on a Tesla T4 rather than native <code>bfloat16</code>; formal benchmark comparisons require replication in native <code>bfloat16</code>.</li>
-    </ol>
 
-    <h2 id="sec-literature">6. Relation to Recent Literature and Summary</h2>
-    <p>
-      Situated against 2025–2026 work, the empirical scope of these three rounds is clear:
-    </p>
+    <h2 id="sec-limits">Evaluation Pitfalls, Scope Limits, and Related Work</h2>
     <ul>
-      <li><strong>A cross-modal negative boundary for training-free linear swapping:</strong> Extending <em>Plato's Key</em> (<a class="cite" href="#ref-7">Cheng et al., 2026</a>) to “vision-only $\to$ multimodal physics” on a locked holdout establishes pronounced cross-modal anisotropic scaling (Ridge takeover slope $65.3\%$ vs. orthogonal $26.3\%$) and negative empirical evidence against unsupervised error correction.</li>
-      <li><strong>Consistency with concurrent VLM probing and spatial-CoT literature:</strong> The gap between linearly decodable visual representations and VLM outputs has been analyzed systematically in <em>Hidden in Plain Sight</em> (<a class="cite" href="#ref-11">Fu et al., 2025</a>), <em>Pixels to Principles</em> (<a class="cite" href="#ref-12">Ballout et al., 2025</a>, using single-hidden-layer MLP probes on GRASP and IntPhys 2), and <em>Decodable Is Not Grounded</em> (<a class="cite" href="#ref-13">Liao et al., 2026</a>, using gray-image controls to separate decodability from visual grounding). Degradation under text CoT and native thinking on spatial tasks is documented in <a class="cite" href="#ref-14">Kancheti et al. (2026)</a> (across $17$ models and $13$ spatial benchmarks) and <a class="cite" href="#ref-15">arXiv:2607.08059 (2026)</a>, while supplying accurate verbal scene descriptions to improve Falling Tower performance was the core thesis of <em>Physics Context Builders</em> (<a class="cite" href="#ref-8">Balazadeh et al., 2025</a>). Our Stage 2 checks confirm that these patterns persist in 2026's <code>Qwen3.5-4B</code> and <code>Gemma-4-E4B-it</code>.</li>
+      <li><strong>Do not judge binary VLM interventions by accuracy or one-way recovery alone:</strong> <code>Qwen2.5-VL-7B</code> answered “No” on all $600$ held-out towers under <code>P1</code> ($50.0\%$ accuracy) despite a continuous $\text{AUROC} = 0.732$. Conversely, full replacement at <code>L24</code> on validation appeared to recover $58/237$ errors while pushing $95.4\%$ of predictions to “No” and breaking $70/263$ previously correct towers. Evaluations should report continuous AUROC alongside two-way net shifts.</li>
+      <li><strong>Linear decodability does not prove a causal physics model:</strong> Falling Tower uses a fixed camera, uniform background, and three block shapes. A linear probe fitted on $1{,}200$ in-distribution renders can rely heavily on 2D edge offsets and visual asymmetry rather than general rigid-body mechanics. In addition, <code>Qwen3.5-4B</code> and <code>Gemma-4-E4B-it</code> ran in <code>float16</code> on a single Tesla T4 (verified zero <code>NaN</code>s and overflows); formal benchmark comparisons warrant native <code>bfloat16</code> replication.</li>
+      <li><strong>Relation to concurrent work:</strong> The gap between linearly decodable visual representations and VLM outputs has been analyzed in <a href="https://arxiv.org/abs/2506.08008"><em>Hidden in Plain Sight</em></a>, <a href="https://arxiv.org/abs/2507.16572"><em>Pixels to Principles</em></a> (single-hidden-layer MLP probes on GRASP and IntPhys 2), and <a href="https://arxiv.org/abs/2606.31257"><em>Decodable Is Not Grounded</em></a>; visual-spatial CoT degradation is documented in <a href="https://arxiv.org/abs/2604.16060">Kancheti et al. (2026)</a>. Our experiments replicate these patterns on 2026 lightweight native multimodal models and establish locked-holdout evidence of anisotropic stretching and negative error-correction boundaries for training-free vision-to-VLM linear injection.</li>
     </ul>
-    <p>
-      In sum, on the static Falling Tower task, both a pure vision encoder and three multimodal LLMs across two generations retain linearly separable cues strongly correlated with stability ($\text{AUROC} = 0.908\text{–}0.926$) in early-to-middle layers, yet neither unsupervised cross-modal linear injection, symmetric prompt rephrasing, nor native text thinking consistently converts those internal signals into accurate zero-shot physical judgments. Separating 2D rendering cues from causal physical dynamics requires multi-task benchmarks and pixel-level physical counterfactual controls.
-    </p>
 
     <p class="companion-note">
-      Companion working notes: <a href="{{ '/2026/11/27/compression-and-reasoning-en.html' | relative_url }}">Compression, Reasoning Unfolding, and World Models</a>
+      Companion notes: <a href="{{ '/2026/11/27/compression-and-reasoning-en.html' | relative_url }}">Compression, Reasoning, and World Models</a>
     </p>
-
-    <h2 id="sec-refs">References</h2>
-    <ol class="references">
-      <li id="ref-1">Lenc, K., &amp; Vedaldi, A. (2015). Understanding image representations by measuring their equivariance and equivalence. <em>CVPR 2015</em>. <a href="https://arxiv.org/abs/1411.5908">arXiv:1411.5908</a>.</li>
-      <li id="ref-2">Bansal, Y., Nakkiran, P., &amp; Barak, B. (2021). Revisiting Model Stitching to Compare Neural Representations. <em>NeurIPS 2021</em>. <a href="https://arxiv.org/abs/2106.07682">arXiv:2106.07682</a>.</li>
-      <li id="ref-3">Moschella, L., Maiorca, V., Fumero, M., Norelli, A., Locatello, F., &amp; Rodolà, E. (2023). Relative Representations Enable Zero-Shot Latent Space Communication. <em>ICLR 2023</em>. <a href="https://arxiv.org/abs/2209.15430">arXiv:2209.15430</a>.</li>
-      <li id="ref-4">Maiorca, V., Moschella, L., Norelli, A., Fumero, M., Locatello, F., &amp; Rodolà, E. (2023). Latent Space Translation via Semantic Alignment. <em>NeurIPS 2023</em>. <a href="https://arxiv.org/abs/2311.00664">arXiv:2311.00664</a>.</li>
-      <li id="ref-5">Jha, R., Zhang, C., Shmatikov, V., &amp; Morris, J. X. (2025). Harnessing the Universal Geometry of Embeddings. <a href="https://arxiv.org/abs/2505.12540">arXiv:2505.12540</a>.</li>
-      <li id="ref-6">Chen, A., Merullo, J., Stolfo, A., &amp; Pavlick, E. (2025). Transferring Linear Features Across Language Models With Model Stitching. <a href="https://arxiv.org/abs/2506.06609">arXiv:2506.06609</a>.</li>
-      <li id="ref-7">Cheng, V., Liu, J., Yau, M., &amp; Ré, C. (2026). Plato's Key. <em>Stanford Hazy Research Blog</em> (Nov 25, 2026). <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">hazyresearch.stanford.edu/blog/2026-11-25-platos-key</a>.</li>
-      <li id="ref-8">Balazadeh, V., Ataei, M., Cheong, H., Khasahmadi, A. H., &amp; Krishnan, R. G. (2025). Physics Context Builders: A Modular Framework for Physical Reasoning in Vision-Language Models. <a href="https://arxiv.org/abs/2412.08619">arXiv:2412.08619</a>.</li>
-      <li id="ref-9">Bordes, F., Garrido, Q., et al. (2025). IntPhys 2: Benchmarking Intuitive Physics Understanding in Complex Synthetic Environments. <a href="https://arxiv.org/abs/2506.09849">arXiv:2506.09849</a>.</li>
-      <li id="ref-10">Tong, S., Liu, Z., Zhai, Y., Ma, Y., LeCun, Y., &amp; Xie, S. (2024). Eyes Wide Shut? Exploring the Visual Shortcomings of Multimodal LLMs. <em>CVPR 2024</em>. <a href="https://arxiv.org/abs/2401.06209">arXiv:2401.06209</a>.</li>
-      <li id="ref-11">Fu, S., Bonnen, T., Guillory, D., &amp; Darrell, T. (2025). Hidden in Plain Sight: VLMs Overlook Their Visual Representations. <a href="https://arxiv.org/abs/2506.08008">arXiv:2506.08008</a>.</li>
-      <li id="ref-12">Ballout, M., Jassim, S., &amp; Bruni, E. (2025). Pixels to Principles: Probing Intuitive Physics Understanding in Multimodal Language Models. <a href="https://arxiv.org/abs/2507.16572">arXiv:2507.16572</a>.</li>
-      <li id="ref-13">Liao, C.-T., Shen, F., Cao, X., &amp; Chua, T.-S. (2026). Decodable Is Not Grounded: A Vision-Ablation Arbiter for VLM Spatial Reasoning. <a href="https://arxiv.org/abs/2606.31257">arXiv:2606.31257</a>.</li>
-      <li id="ref-14">Kancheti, S. S., Kanade, A. S., Balasubramanian, V. N., &amp; Ganu, T. (2026). Chain-of-Thought Degrades Visual Spatial Reasoning Capabilities of Multimodal LLMs. <em>ACL 2026</em>. <a href="https://arxiv.org/abs/2604.16060">arXiv:2604.16060</a>.</li>
-      <li id="ref-15">When Thinking Hurts: Epistemic Signals in the Reasoning Chains of Visual Language Models (2026). <a href="https://arxiv.org/abs/2607.08059">arXiv:2607.08059</a>.</li>
-    </ol>
   </div>
 </article>

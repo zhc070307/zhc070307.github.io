@@ -8,63 +8,61 @@ translation: /2026/11/24/chinese-llm-writing-en.html
 translation_label: English version
 hidden: true
 topic: 语言模型
-subject: "Empirical Study · 中文大语言模型"
+subject: "Research Blog · 中文大语言模型"
 deck: >-
-  利用跨体裁留一家族无损压缩、双盲读者判断、双解析器去词依存句法与配对思考模式开关，在 558 道知乎历史题与 2,628 份 2020 年前人类回答上实证拆解六款大模型中文默认写法的分布偏移。
+  用跨体裁留一家族无损压缩、双盲人类判断、双解析器去词依存句法与思考模式开关对照，在 558 道知乎历史题与 2,628 份 2020 年前人类回答上实证拆解六款大模型中文默认写法的分布偏移。
 ---
 
 <details class="toc">
   <summary>目录</summary>
   <ul>
-    <li><a href="#sec-compression">1. 跨体裁、留一家族的无损压缩测量</a></li>
-    <li><a href="#sec-mechanism">2. $90\%$ 同题排序的构成：模型间分散度与字典打乱消融</a></li>
-    <li><a href="#sec-prompt-blind">3. 风格提示词与双盲人类判断的分叉</a></li>
-    <li><a href="#sec-syntax">4. 去词句法骨架与强口语指令下的“过冲”</a></li>
-    <li><a href="#sec-thinking">5. 开启思考模式后的风格回弹</a></li>
-    <li><a href="#sec-discussion">6. 讨论与证据边界</a></li>
-    <li><a href="#sec-refs">References</a></li>
+    <li><a href="#sec-exp1">实验一：跨体裁无损压缩测量与字典消融</a></li>
+    <li><a href="#sec-exp2">实验二：风格提示词与双盲人类判断的分叉</a></li>
+    <li><a href="#sec-exp3">实验三：剥离词语后的去词依存句法与“过冲”</a></li>
+    <li><a href="#sec-exp4">实验四：开启思考模式后的风格回弹</a></li>
+    <li><a href="#sec-discussion">结论与证据边界</a></li>
   </ul>
 </details>
 
 <article>
   <div class="prose">
     <p>
-      利用无损压缩距离比较文本来源与作者风格已有较长历史，始于 <a class="cite" href="#ref-1">Benedetto et al. (2002)</a>，近年被直接用于识别与刻画大语言模型生成文本（<a class="cite" href="#ref-2">Berchtold et al., 2024</a>；<a class="cite" href="#ref-3">Hadad et al., 2026</a>）。与此同时，多项语料库与形式句法研究已经记录了模型文本与人类写作在词汇、修辞和语法维度上的系统差异，包括中文问答（<a class="cite" href="#ref-4">Zhu et al., 2023</a>）与英文新闻（<a class="cite" href="#ref-5">Muñoz-Ortiz et al., 2024</a>；<a class="cite" href="#ref-6">Reinhart et al., 2025</a>；<a class="cite" href="#ref-7">Zamaraeva et al., 2025</a>）。
+      大语言模型默认的中文回答往往容易辨认。这种直觉背后对应两种不同的机制：一种可能是模型形成了脱离人类习惯的“机器写法”；另一种可能是模型使用的每一项语言特征都存在于人类书面语中，但多个维度同时朝同一侧集中，把整段文字推到了日常人类写作分布的边缘。
     </p>
     <p>
-      在中文默认写作上，一个待厘清的经验问题是：模型输出之所以容易被辨认，究竟是因为形成了脱离人类语料分布的“机器写法”，还是因为它在多个本来属于人类书面语的维度上同时向同一侧过度集中？本文基于 C-HAT-Bench（<a class="cite" href="#ref-8">Yang et al., 2026</a>）中的历史人类文本与多模型输出，将跨体裁留一家族无损压缩、风格提示词干预、双盲人类评估、双解析器去词依存句法，以及思考模式开关配对对照放进同一套口径下测量，并明确交代历史语域混杂与解析器误差等边界。
+      为区分这两种机制，我们基于 <a href="https://arxiv.org/abs/2609.32770">C-HAT-Bench</a> 中的 2020 年前知乎人类回答与多款公开模型输出，设计了四组对照测量：跨体裁留一家族无损压缩与字典消融、风格提示词干预与双盲人类评估、双解析器去词依存句法分析，以及固定提示词下的思考模式开关配对对照。利用压缩距离比较文本来源（<a href="https://doi.org/10.1103/PhysRevLett.88.048702">Benedetto et al., 2002</a>；<a href="https://arxiv.org/abs/2602.18152">Hadad et al., 2026</a>）以及人机语法文体对比（如 <a href="https://doi.org/10.1073/pnas.2422455122">Reinhart et al., 2025</a>）在已有研究中均有先例；本文将四类测量放到同一套中文问答基准上，检验表面压缩、句法结构与测试时思考之间的关系。
     </p>
 
-    <h2 id="sec-compression">1. 跨体裁、留一家族的无损压缩测量</h2>
+    <h2 id="sec-exp1">实验一：跨体裁无损压缩测量与字典消融</h2>
     <p>
-      以 C-HAT-Bench 中的一道知乎历史题“如何画一个优雅的上海地铁图？”为例，下面对照两份写于 2016 年的人类回答与 DeepSeek V4 Pro 的默认输出：
+      先看一道具体的知乎历史题“如何画一个优雅的上海地铁图？”，对比两份 2016 年的人类回答与 DeepSeek V4 Pro 的默认回答：
     </p>
     <blockquote>
       <p><strong>人类回答 A（2016-11-24）</strong>：“首答，可能不太懂规矩，见谅。比较喜欢从环线内开始画，以下只按照相对位置，所以站距可能会很不靠谱。咱们大概可以按照【环内区域&gt;&gt;近环区域&gt;&gt;远环区域】三个部分来画 www……”（换用其他模型新闻字典后多花 $4.6$ 字节）</p>
       <p><strong>人类回答 B（2016-11-01）</strong>：“上海地铁其实是有一些设计上的思路的，所以如果你的绘制目的不仅是为了美观，而也要反映这些设计思路的话，我提供一些想法。这些思路可以被应用到老 RML 线框架中……”（换用其他模型新闻字典后多花 $2.4$ 字节）</p>
-      <p><strong>DeepSeek V4 Pro（默认）</strong>：“画一幅优雅的上海地铁图，本质上是在极致的复杂网络与清晰的视觉传达之间，寻找一种诗意的平衡。这不仅仅是描摹线路，更是一场关于信息梳理与美学表达的修行。首先，优雅的前提是‘做减法’……”（换用其他模型新闻字典后省下 $22.6$ 字节）</p>
+      <p><strong>DeepSeek V4 Pro（默认回答）</strong>：“画一幅优雅的上海地铁图，本质上是在极致的复杂网络与清晰的视觉传达之间，寻找一种诗意的平衡。这不仅仅是描摹线路，更是一场关于信息梳理与美学表达的修行。首先，优雅的前提是‘做减法’……”（换用其他模型新闻字典后省下 $22.6$ 字节）</p>
     </blockquote>
     <p>
-      为避免依赖主观高频词表或黑箱检测器，我们采用无损压缩算法 DEFLATE（level 6）测量分布偏移。所有文本统一仅保留汉字，跳过正文前 $24$ 字，截取随后 $192$ 个连续汉字，以排除标点、排版、英文缩写与开头寒暄。每段样本分别用两本等长参考字典压缩：一本建自 2005–2011 年的 $300$ 篇人类历史新闻（THUCNews），另一本建自<strong>另外五款模型</strong>对同批新闻开头的续写。评测某款模型时，模型字典严格排除该模型的整个产品家族（leave-one-family-out）。
+      为避免依赖主观词表或黑箱分类器，我们采用无损压缩算法 DEFLATE（level 6）衡量分布偏移。预处理阶段统一只保留汉字，跳过前 $24$ 字并截取随后的 $192$ 个连续汉字，从而去除标点、排版格式与开头寒暄。每段文本分别用两本等长字典压缩：一本来自 2005–2011 年的 $300$ 篇人类历史新闻（THUCNews），另一本来自<strong>另外五款模型</strong>对同批新闻开头的续写。评测某款模型时，模型字典严格剔除该模型的整个产品家族（留一家族，leave-one-family-out）。在上面的上海地铁题中，DeepSeek 无论使用哪本字典，绝对压缩字节数都是最高的；真正区分来源的是切换字典后的相对字节差。
     </p>
     <p>
-      在上述地铁题中，无论使用哪本字典，DeepSeek 文本的绝对编码字节数反而是三份中最高的，说明单看绝对压缩率不足以区分来源；真正拉开差距的是切换字典后的相对字节差值。我们将该跨体裁、留一家族测量扩展至 $558$ 道知乎问题、$2{,}628$ 份 2020 年前人类回答与六款公开模型（GPT 5.5、DeepSeek V4 Pro、GLM 5.2、Gemini 3.5 Flash Low、Kimi K2.6、Qwen 3.7 Plus），并利用独立历史人类样本做回归校准，扣除文本自身重复度与新闻体裁偏向后，定义每道题内模型校准得分高于同题人类回答的概率为统计量 $W$：
+      我们将这套跨体裁测量扩展到 $558$ 道知乎问题、$2{,}628$ 份 2020 年前人类回答与六款模型。先在独立的历史人类样本上做回归校准，扣除文本自身重复度与新闻体裁偏向；再计算同一道题内模型校准分数高于人类回答的概率 $W$：
     </p>
-    $$W = \Pr\bigl(s_{\text{cal}}(\text{model}) &gt; s_{\text{cal}}(\text{human}) \mid \text{same question}\bigr),$$
+    $$W = \Pr\bigl(s_{\text{cal}}(\text{model}) \gt s_{\text{cal}}(\text{human}) \mid \text{same question}\bigr).$$
     <p>
-      随机抽取两份同题人类回答互比时，$\mathbb{E}[W] = 50\%$。实测结果见表 1：按题直接作答时，六款模型平均 $W = 90.0\%$（$97.5\%$ 区间 $88.9\%\text{–}91.2\%$）；若先提供人类原作者开头让模型续写、并裁去前缀仅测新生成正文，均值下降 $6.2\text{ pp}$ 至 $83.8\%$。
+      同一道题的任意两份人类回答互相比较时，$\mathbb{E}[W] = 50\%$。实测中，模型直接按题回答时，六款模型均值 $W = 90.0\%$（$97.5\%$ 区间 $88.9\%\text{–}91.2\%$）。如果先提供人类原作者开头让模型续写、仅对新生成正文计分，六款模型均值下降 $6.2\text{ pp}$ 至 $83.8\%$（表 1）。
     </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 1</strong> · 六款模型在 $558$ 道知乎历史题上的留一家族跨体裁压缩排序 $W$（$50\%$ 为同题人类基线）。</div>
+    <div class="table-caption"><strong>表 1</strong> · 六款模型在 $558$ 道知乎历史题上的跨体裁留一家族压缩排序 $W$（$50\%$ 为同题人类基线）。</div>
     <table class="data-table">
       <thead>
         <tr>
           <th>模型</th>
-          <th class="num">按题作答 $W$</th>
+          <th class="num">直接按题回答 $W$</th>
           <th class="num">续写人类开头 $W$</th>
-          <th class="num">差值（续写 $-$ 按题）</th>
+          <th class="num">差值（续写 $-$ 直接）</th>
         </tr>
       </thead>
       <tbody>
@@ -115,22 +113,24 @@ deck: >-
   </div>
 
   <div class="prose">
-    <h2 id="sec-mechanism">2. $90\%$ 同题排序的构成：模型间分散度与字典打乱消融</h2>
     <p>
-      高同题排序容易引出两项过强推论——六款模型输出彼此高度雷同，或背后存在某种深层不可消除的机器语法结构。两项对照实验均支持更窄的解释（表 2）：
+      为拆解这个 $90.0\%$ 排序的来源，我们做了两项对照实验（表 2）：
     </p>
     <ul>
-      <li><strong>模型间分散度（按题号预抽 $180$ 题，不引入模型字典）</strong>：以同题人类作者间平均平方距离为 $1.00\times$，六款模型在 BGE 中文语义嵌入空间中的相对距离为 $0.572\times$（选材与切入角度明显比人类集中），但在纯人类字典构成的压缩空间中相对距离达 $0.926\times$（几乎与人类作者一样分散），同时该子集上的同题排序 $W$ 仍为 $90.2\%$。这表明模型彼此间可保持相近的表面分散度，同时整体偏落在人类分布同一侧。</li>
-      <li><strong>字典信息层级消融（$558$ 题测试样本保持原序不变，仅重排参考字典）</strong>：彻底打乱字典字序、仅保留单字频次时，平均 $W$ 仍为 $77.4\%\text{–}77.6\%$；仅保留相邻两字（bigram）出现频次时，$W$ 恢复至 $90.1\%\text{–}90.3\%$，与原顺序字典（$90.0\%$）几乎一致。此外，若将参考字典替换为早年 ChatGPT（HC3）与人类回答的对照来评测当代非 GPT 模型，平均 $W$ 降至 $56.7\%$。</li>
+      <li><strong>不引入模型字典时的模型间分散度</strong>：在预抽的 $180$ 道题上，以同题人类回答之间的平均平方距离为 $1.00\times$。六款模型在 BGE 语义嵌入空间中的分散度收缩到 $0.572\times$（选材与切入角度明显趋同），但在纯人类字典压缩空间中的分散度仍为 $0.926\times$（接近人类作者之间的差异），同时该子集上的 $W$ 仍为 $90.2\%$。模型之间保留差异与整体偏在一侧并不冲突。</li>
+      <li><strong>参考字典顺序与跨时代消融</strong>：保持 $558$ 题测试回答不变，仅打乱参考字典顺序。彻底打乱字典、只保留单字频次（unigram）时，$W$ 仍有 $77.4\%\text{–}77.6\%$；只要保留相邻两字频次（bigram），$W$ 就回到 $90.1\%\text{–}90.3\%$。改用早年 ChatGPT（HC3）字典测试当代非 GPT 模型时，$W$ 降至 $56.7\%$。</li>
     </ul>
+    <p>
+      按顺序统计量的对称性，同一道题的 $10$ 份纯人类回答中，从前 $9$ 份里挑选最偏一侧的回答去比第 $10$ 份，胜率正好是 $90\%$。因此，表面压缩上的九成排序并不需要模型创造人类语言之外的新写法，仅靠单字频次与相邻字对向正式书面语一侧重加权就能产生。
+    </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 2</strong> · 参考字典消融（$558$ 题 $W$）与 $180$ 题模型间分散度比（同题人类 $= 1.00\times$）。</div>
+    <div class="table-caption"><strong>表 2</strong> · 参考字典顺序消融（$558$ 题 $W$）与 $180$ 题模型间分散度比（同题人类 $= 1.00\times$）。</div>
     <table class="data-table">
       <thead>
         <tr>
-          <th>检验项目</th>
+          <th>对照项目</th>
           <th>条件</th>
           <th class="num">观测值</th>
         </tr>
@@ -138,7 +138,7 @@ deck: >-
       <tbody>
         <tr>
           <td>字典顺序消融（$558$ 题 $W$）</td>
-          <td>原始字典顺序</td>
+          <td>原字典顺序</td>
           <td class="num">$90.0\%$</td>
         </tr>
         <tr>
@@ -152,8 +152,8 @@ deck: >-
           <td class="num">$77.4\%\text{–}77.6\%$</td>
         </tr>
         <tr>
-          <td>跨时代参考对照（$558$ 题 $W$）</td>
-          <td>换用早期 ChatGPT（HC3）参考字典测非 GPT 模型</td>
+          <td>跨时代参考（$558$ 题 $W$）</td>
+          <td>早年 ChatGPT（HC3）字典测非 GPT 模型</td>
           <td class="num">$56.7\%$</td>
         </tr>
         <tr>
@@ -168,18 +168,17 @@ deck: >-
         </tr>
       </tbody>
     </table>
-    <div class="table-note">由顺序统计量对称性，在同题 $10$ 份纯人类回答中取前 $9$ 份里最偏某侧的 $1$ 份与第 $10$ 份比较，期望胜率即为 $90\%$；因此 $W = 90\%$ 无需假设人类分布之外的语言成分，仅靠单字频次与相邻字对向书面语一侧重加权即可产生。</div>
   </div>
 
   <div class="prose">
-    <h2 id="sec-prompt-blind">3. 风格提示词与双盲人类判断的分叉</h2>
+    <h2 id="sec-exp2">实验二：风格提示词与双盲人类判断的分叉</h2>
     <p>
-      在 $80$ 道固定知乎题上，我们对 <code>DeepSeek V4.1 Flash</code> 与 <code>Gemini 3.5 Flash</code> 测试四种提示条件：<strong>默认回答（C0）</strong>、<strong>禁用套话与清单格式（C1）</strong>、<strong>提供历史真人示范（C2）</strong>、<strong>真人示范加第一人称口语指令（C3）</strong>，并通过 Qualtrics 请 $5$ 位盲测读者完成 $90$ 条非重复双盲判断（读者内部重测一致率 $80\%$，Cohen's $\kappa = 0.545$；未纳入 C2 单组）。结果汇总于表 3。
+      实验二检验风格提示词对表面压缩与读者感知的影响。在 $80$ 道固定知乎题上，我们用 <code>DeepSeek V4.1 Flash</code> 和 <code>Gemini 3.5 Flash</code> 测试四种提示条件：<strong>默认回答（C0）</strong>、<strong>禁用套话与清单格式（C1）</strong>、<strong>提供历史真人示范（C2）</strong>，以及<strong>真人示范加第一人称口语指令（C3）</strong>。随后，我们通过 Qualtrics 邀请 $5$ 位读者完成 $90$ 条非重复双盲判断（同一读者重测一致率 $80\%$，Cohen's $\kappa = 0.545$；未测试 C2 单组）。
     </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 3</strong> · $80$ 题固定基准上的表面压缩排序（DEFLATE6）与双盲读者判为 AI 的比例（两款模型汇总，$90$ 条非重复判断）。</div>
+    <div class="table-caption"><strong>表 3</strong> · $80$ 题固定基准上的表面压缩排序（DEFLATE6）与双盲读者判为 AI 的比例（两模型汇总，$90$ 条判断）。</div>
     <table class="data-table">
       <thead>
         <tr>
@@ -222,23 +221,23 @@ deck: >-
         </tr>
       </tbody>
     </table>
-    <div class="table-note">换用 Zstd（level 3）压缩器及在 $160$ 题扩展集上对 DeepSeek 复测，表面压缩排序趋势一致。</div>
+    <div class="table-note">换用 Zstd（level 3）以及在 $160$ 题扩展集上复测 DeepSeek，压缩排序趋势一致。</div>
   </div>
 
   <div class="prose">
     <p>
-      表 3 暴露出压缩指标与人眼判断的分叉：在 DEFLATE6 上，C1 与 C3 均回落至 $57.5\%\text{–}61.4\%$ 附近；但在盲测中，C1 被判为 AI 的比例（$33.3\%$）接近人类原文（$26.7\%$），而 C3 仍高达 $68.4\%$，接近默认回答（$80.0\%$）。因为字符级无损压缩主要响应字频与短搭配，无法直接刻画更高层的句法结构。
+      在 C3 条件下，表面压缩与人类判断出现分叉（表 3）。在 DEFLATE6 排序上，C1 与 C3 同样降到 $57.5\%\text{–}61.4\%$；但双盲读者把 C1 判为 AI 的比例（$33.3\%$）接近人类原文（$26.7\%$），而把 C3 判为 AI 的比例高达 $68.4\%$，接近默认回答 C0（$80.0\%$）。字符级无损压缩只统计单字频次与局部短搭配，无法捕捉更高层的句子结构。
     </p>
 
-    <h2 id="sec-syntax">4. 去词句法骨架与强口语指令下的“过冲”</h2>
+    <h2 id="sec-exp3">实验三：剥离词语后的去词依存句法与“过冲”</h2>
     <p>
-      为独立检验句法层变化，我们对两家模型各条件下的 $1{,}771$ 份回答（共 $35{,}254$ 句完整句）进行去词化处理：剥离全部具体词形，仅保留词性与依存关系构成的依存弧三元组和有序局部子树。全部句子分别交给两套独立中文解析器——<strong>Stanza（<code>GSD-Simp charlm</code>）</strong>与<strong>spaCy（<code>zh_core_web_md</code>）</strong>——主分析取跳过首句后累计至少 $250$ 汉字的完整句窗口（并同步核验全篇），做句长回归校正与五折按题留出评估。仅当两套解析器方向一致、题目级 $95\%$ bootstrap 置信区间均排除 $0$ 且各自通过 Holm 校正（$p &lt; 0.05$）时，才记为成立的主结论。
+      实验三对 $1{,}771$ 份回答（共 $35{,}254$ 句完整句）做去词依存句法分析。我们删掉所有具体词形，只保留词性与依存关系构成的依存弧三元组和局部子树，并分别交给 <strong>Stanza（<code>GSD-Simp charlm</code>）</strong>与 <strong>spaCy（<code>zh_core_web_md</code>）</strong>两套独立解析器处理。主分析截取跳过首句后累计至少 $250$ 汉字的完整句窗口（并同步核验全篇），做句长校正与五折按题留出。一项差异仅在同时满足三个条件时才记为主结论：两套解析器方向一致、题目级 $95\%$ bootstrap 置信区间均排除 $0$，且各自通过 Holm 校正（$p \lt 0.05$）。
     </p>
     <p>
-      剥离全部词形后，默认输出（C0）的跨家族句法排序仍接近上限：DeepSeek C0 为 $94.6\%$（Stanza）/ $96.9\%$（spaCy），Gemini C0 为 $97.6\%$ / $94.8\%$（全篇结果 $95.4\%\text{–}97.2\%$）。在通过双解析器检验的单项指标上，两家模型的默认输出方向一致：控制句长后，<strong>平均依存距离显著更长</strong>（DeepSeek $+0.186$ / $+0.155$，Gemini $+0.244$ / $+0.087$），<strong>显性连词与分句连接比例显著更低</strong>（DeepSeek $-0.268$ / $-0.250$，Gemini $-0.165$ / $-0.166$）。
+      完全剥离词语后，默认回答（C0）的句法辨识度依然很高：DeepSeek C0 达到 $94.6\%$（Stanza）/ $96.9\%$（spaCy），Gemini C0 达到 $97.6\%$ / $94.8\%$（全篇为 $95.4\%\text{–}97.2\%$）。在单项句法指标上，控制句长后两家模型表现出一致偏移：<strong>平均依存距离更长</strong>（DeepSeek $+0.186$ / $+0.155$；Gemini $+0.244$ / $+0.087$），且<strong>显性连词与分句连接比例更低</strong>（DeepSeek $-0.268$ / $-0.250$；Gemini $-0.165$ / $-0.166$）。
     </p>
     <p>
-      风格提示词同样能大幅改变去词句法骨架，但两款模型的响应幅度不同。DeepSeek 在 C1 降至 $41.0\%$ / $35.8\%$，在 C2 停在 $49.5\%$ / $41.3\%$，在 C3 则跌至 $21.1\%$（Stanza）/ $14.0\%$（spaCy；全篇 $16.2\%$ / $9.4\%$），明显越过 $50\%$ 人类基线，在默认句法反方向形成“过冲”。Gemini 的 C1–C3 停留在 $47.2\%\text{–}67.9\%$，未出现同等剧烈过冲，同时句长校正后的句法树深度（<code>depth_adj</code>）在双解析器上显著变浅（$-0.044$ / $-0.102$）。
+      风格提示词同样会显著改变去词依存句法，但两家模型的变化幅度不同。DeepSeek 在 C1 下落到 $41.0\%$ / $35.8\%$，在 C2 下落到 $49.5\%$ / $41.3\%$；在强口语指令 C3 下，DeepSeek 直接跌至 $21.1\%$（Stanza）/ $14.0\%$（spaCy；全篇 $16.2\%$ / $9.4\%$），越过 $50\%$ 人类基线向反方向形成“过冲”。相比之下，Gemini 在 C1–C3 均停留在 $47.2\%\text{–}67.9\%$，未出现剧烈过冲，句长校正后的句法树深度则明显变浅（$-0.044$ / $-0.102$）。
     </p>
   </div>
 
@@ -256,47 +255,47 @@ deck: >-
       </div>
     </div>
     <figcaption>
-      <strong>图 1</strong> · 主窗口下去词依存句法排序 $W$（$50\%$ 为同题人类句法基线）。需要保持统计克制：尽管 DeepSeek 在 C1 的均值比 C3 更接近 $50\%$，但主窗口下同题绝对距离差 $|W_{\mathrm{C1}} - 0.5| - |W_{\mathrm{C3}} - 0.5|$ 的正式检验未达显著（$-0.045$ / $-0.051$，$p &gt; 0.7$）。在盲测与句法重合的 $24$ 道题上，去词句法排序与读者判为 AI 的比例呈中等正相关（Stanza $\rho = 0.568$，spaCy $\rho = 0.601$）。
+      <strong>图 1</strong> · 主窗口下的去词依存句法排序 $W$（$50\%$ 为同题人类句法基线）。尽管 DeepSeek 在 C1 的均值比 C3 更接近 $50\%$，主窗口下对 $|W_{\mathrm{C1}} - 0.5| - |W_{\mathrm{C3}} - 0.5|$ 的正式检验未达显著（$-0.045$ / $-0.051$，$p \gt 0.7$）。在盲测与句法重合的 $24$ 道题上，去词依存句法排序与读者判为 AI 的比例呈中等正相关（Stanza $\rho = 0.568$，spaCy $\rho = 0.601$）。
     </figcaption>
   </figure>
 
   <div class="prose">
     <p>
-      语料中两条不同题目的例句直观展示了默认句式（长前置定语加括号并列）与口语指令句式（浅层条件复句加直接引语）的结构差异：
+      下面两条来自不同题目的原句展示了结构差异：默认回答 C0 使用长前置定语加括号并列，而口语指令 C3 使用较浅的条件分句与直接引语。
     </p>
     <blockquote>
-      <p><strong>Gemini C0（默认）</strong>：“你对哪个细分领域（如智慧农业设备、品牌农产品、农资供应链）的投资机会或发展路径更感兴趣？”</p>
+      <p><strong>Gemini C0（默认回答）</strong>：“你对哪个细分领域（如智慧农业设备、品牌农产品、农资供应链）的投资机会或发展路径更感兴趣？”</p>
       <p><strong>Gemini C3（口语指令）</strong>：“B要是听懂了，这戏的拉扯感就拉满了；要是B还憨憨地问‘哪张啊’，那拧巴感立刻就出来了。”</p>
     </blockquote>
 
-    <h2 id="sec-thinking">5. 开启思考模式后的风格回弹</h2>
+    <h2 id="sec-exp4">实验四：开启思考模式后的风格回弹</h2>
     <p>
-      为检验推理期计算是否改变风格指令的执行，我们在 $160$ 题池（含主集 $80$ 题）上对 <code>DeepSeek V4.1 Flash</code> 做严格配对对照：保持真人示范提示词（C2）一字不变，仅将思考模式由关闭切换为开启（C4）。结果与“更长推理有助于更好遵循风格指令”的直觉相反——开启思考模式后，表面压缩与去词句法同步向默认输出方向回弹（表 4）。
+      实验四检验测试时思考对风格控制的影响。我们在 $160$ 题池上对 <code>DeepSeek V4.1 Flash</code> 做配对对照：保持真人示范提示词（C2）一字不变，仅将思考模式从关闭切换为开启（C4）。开启思考模式后，表面压缩与去词依存句法同步向默认回答方向回弹（表 4）。
     </p>
   </div>
 
   <div class="table-wrap">
-    <div class="table-caption"><strong>表 4</strong> · <code>DeepSeek V4.1 Flash</code> 在固定 C2 提示词下仅切换思考模式（关闭 C2 $\to$ 开启 C4）的配对回弹效应。</div>
+    <div class="table-caption"><strong>表 4</strong> · <code>DeepSeek V4.1 Flash</code> 固定 C2 提示词、仅切换思考模式（关闭 C2 $\to$ 开启 C4）的配对回弹效应。</div>
     <table class="data-table">
       <thead>
         <tr>
           <th>指标与子集</th>
-          <th class="num">C2（关闭思考）</th>
-          <th class="num">C4（开启思考）</th>
+          <th class="num">C2（关闭）</th>
+          <th class="num">C4（开启）</th>
           <th class="num">配对变化 $\Delta$</th>
           <th class="num">双侧 Holm $p$</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td>表面压缩 DEFLATE6（C2 $n=158$ / C4 $n=148$；配对 $146$ 题）</td>
+          <td>DEFLATE6 压缩（C2 $n=158$ / C4 $n=148$；配对 $146$ 题）</td>
           <td class="num">$64.4\%$</td>
           <td class="num">$76.3\%$</td>
           <td class="num">$+13.4\text{ pp}$</td>
           <td class="num">$0.0005$</td>
         </tr>
         <tr>
-          <td>表面压缩 Zstd3（C2 $n=158$ / C4 $n=148$；配对 $146$ 题）</td>
+          <td>Zstd3 压缩（C2 $n=158$ / C4 $n=148$；配对 $146$ 题）</td>
           <td class="num">$70.7\%$</td>
           <td class="num">$78.8\%$</td>
           <td class="num">$+8.7\text{ pp}$</td>
@@ -339,34 +338,37 @@ deck: >-
         </tr>
       </tbody>
     </table>
-    <div class="table-note">检验高难度 $73$ 题与低难度 $73$ 题的交互项，表面压缩（$p = 0.1539$）、去词句法 $W$（$p = 1.0$）与显性连词（$p &gt; 0.15$）均未达显著，表明回弹并非仅由难题语体驱动。</div>
+    <div class="table-note">高难度 $73$ 题与低难度 $73$ 题的交互项在压缩（$p = 0.1539$）、句法 $W$（$p = 1.0$）和显性连词（$p \gt 0.15$）上均不显著，说明回弹并非只发生在难题上。</div>
   </div>
 
   <div class="prose">
-    <h2 id="sec-discussion">6. 讨论与证据边界</h2>
+    <h2 id="sec-discussion">结论与证据边界</h2>
     <p>
-      综合上述测量，现有证据并不支持“大语言模型形成了人类语言之外的独立机器方言”：单字频次与相邻字对即可复现 $90\%$ 的表面压缩排序，长依存距离与低显性连词率本身也存在于人类正式书面语中，且单句风格提示即可把输出拉回基线附近乃至反向过冲。更贴近数据的刻画是<strong>多维联合分布的边缘集中</strong>：默认状态下，收窄的语义选材、集中的局部字对、拉长的句内依存跨度与偏少的显性连接词同时朝同一侧偏移；叠加后的联合分布落在日常人类问答分布的极远边缘。这也与 C1（仅去掉套话与清单）比 C3（强口语指令）更少引发句法过冲、以及思考模式开启后表达向默认分布回弹的观测一致。
+      四组实验结果不支持“大模型发明了人类语言之外的机器方言”这一说法。单字频次与相邻字对即可复现 $90\%$ 的压缩排序；长依存距离与低显性连词比例本来也存在于人类正式书面语中；单条风格指令就能把输出拉回基线甚至推向反方向。
+    </p>
+    <p>
+      四组结果更符合另一种解释——<strong>多维联合分布的边缘集中</strong>。在默认状态下，收窄的语义选材、集中的局部字对、较长的句内依存距离与偏少的显性连词同时向同一侧偏移，共同将默认回答推到了日常人类问答分布的边缘。这一机制也能说明两个现象：仅禁用套话（C1）比强口语模仿（C3）更不容易引发句法过冲，而开启思考模式后生成习惯会向默认写法回弹。
     </p>
 
-    <h3>方法核验与局限</h3>
+    <h3>证据边界与核验记录</h3>
     <details class="appendix">
       <summary>1. 历史语域与写作条件的混杂</summary>
       <div class="app-body">
-        人类对照样本全部取自 2020 年前的知乎回答（新闻字典取自 2005–2011 年 THUCNews），模型输出生成于当代基准评测提示下。观测差异不可避免地混杂了年代语域变迁、社区发帖习惯与测试指令效应，无法全部归因于模型训练机制本身。
+        人类对照全部取自 2020 年前的知乎回答（新闻字典取自 2005–2011 年 THUCNews），而模型输出生成于当代基准提示下。观测到的差异混杂了年代语域变迁、社区写作习惯与测试指令效应，不能全部归因于模型训练本身。
       </div>
     </details>
 
     <details class="appendix">
-      <summary>2. 盲测样本规模与标注一致性</summary>
+      <summary>2. 盲测样本规模与一致性</summary>
       <div class="app-body">
-        Qualtrics 双盲研究仅覆盖 $5$ 位有效读者与 $90$ 条非重复判断，且未包含 C2 单组；读者内部重测一致率 $80\%$（$\kappa = 0.545$），但共享锚题的跨人一致性偏低（Krippendorff's $\alpha = 0.152$）。因此 $24$ 题上句法排序与读者判断的相关系数（Stanza $\rho = 0.568$，spaCy $\rho = 0.601$）仅作探索性参考。
+        Qualtrics 盲测仅包含 $5$ 位有效读者、$90$ 条非重复判断（未测 C2 单组）。读者内部重测一致率为 $80\%$（$\kappa = 0.545$），但锚题跨人一致性较低（Krippendorff's $\alpha = 0.152$）。$24$ 道重合题上的句法排序与读者判定相关性（Stanza $\rho = 0.568$，spaCy $\rho = 0.601$）仅作探索参考。
       </div>
     </details>
 
     <details class="appendix">
       <summary>3. $60$ 句（$480$ 项）句法解析器盲检</summary>
       <div class="app-body">
-        我们对 $60$ 句（人类 $20$ 句、模型四条件各 $10$ 句）执行了模型辅助盲检（非独立人类语言学专家标注）。两套解析器在轻动词与显性连词上准确度很高，但在口语长句的依存方向和前置定语跨度上存在明显误差：
+        我们对 $60$ 句（人类 $20$ 句、模型四组各 $10$ 句）做了模型辅助盲检（非独立人类语言学专家标注）。两套解析器在轻动词与显性连词上准确度很高，但在口语长句的依存方向和前置定语跨度上误差明显：
         <table class="data-table">
           <thead>
             <tr><th>解析器</th><th class="num">依存方向</th><th class="num">轻动词</th><th class="num">显性连词</th><th class="num">前置定语跨度</th></tr>
@@ -376,27 +378,15 @@ deck: >-
             <tr><td>spaCy (<code>zh_core_web_md</code>)</td><td class="num">$26/60\;(43.3\%)$</td><td class="num">$59/60\;(98.3\%)$</td><td class="num">$58/60\;(96.7\%)$</td><td class="num">$40/60\;(66.7\%)$</td></tr>
           </tbody>
         </table>
-        核查显示，Stanza 会将“共同体、创造者、研究生、疏离感”等复合名词拆为词干加 <code>PART</code> 导致漏算部分长定语；spaCy 偶发将问号判作 <code>ROOT</code> 或错误切词；另有 $4$ 句残留空格相连的小标题或图注。双解析器一致可排除单一工具故障，但不等于零测量误差。
+        核查发现，Stanza 有时把“共同体、创造者、研究生、疏离感”等复合名词拆为词干加 <code>PART</code>，导致漏算部分长定语；spaCy 偶发把问号标为 <code>ROOT</code> 或错误分词；另有 $4$ 句残留空格相连的小标题或图注。双解析器一致能排除单工具故障，但不等同于零测量偏差。
       </div>
     </details>
 
     <details class="appendix">
       <summary>4. 思考模式回弹的模型覆盖范围</summary>
       <div class="app-body">
-        C2 与 C4 配对对照目前仅在 <code>DeepSeek V4.1 Flash</code> 的 $160$ 题池上完成（$14$ 题未配对，$146$ 对中 $62$ 对经历重试，$84$ 对零重试子集复现同等幅度）。该回弹效应在 Gemini 或其他推理模型上的幅度仍有待对称检验。
+        C2 与 C4 配对实验目前仅在 <code>DeepSeek V4.1 Flash</code> 的 $160$ 题池上完成（$14$ 题未配对；$146$ 对中 $62$ 对经历重试，$84$ 对零重试子集复现同等幅度）。这一回弹在 Gemini 或其他推理模型上的幅度仍有待对称验证。
       </div>
     </details>
-
-    <h2 id="sec-refs">References</h2>
-    <ol class="references">
-      <li id="ref-1">Benedetto, D., Caglioti, E., &amp; Loreto, V. (2002). Language Trees and Zipping. <em>Physical Review Letters</em>, 88(4), 048702. <a href="https://doi.org/10.1103/PhysRevLett.88.048702">doi:10.1103/PhysRevLett.88.048702</a>.</li>
-      <li id="ref-2">Berchtold, M., Mitrovic, S., Andreoletti, D., Puccinelli, D., &amp; Ayoub, O. (2024). Detecting ChatGPT-Generated Text with GZIP-KNN: A No-Training, Low-Resource Approach. <em>ICNLSP 2024</em>. <a href="https://aclanthology.org/2024.icnlsp-1.4/">aclanthology.org/2024.icnlsp-1.4</a>.</li>
-      <li id="ref-3">Hadad, O., Loru, E., Nudo, J., Di Marco, N., Cinelli, M., &amp; Quattrociocchi, W. (2026). The Statistical Signature of LLMs. <a href="https://arxiv.org/abs/2602.18152">arXiv:2602.18152</a>.</li>
-      <li id="ref-4">Zhu, J., Wang, M., Yang, E., Nie, J., Wang, Y., Yue, Y., &amp; Yang, L. (2023). 人工智能生成语言与人类语言对比研究——以 ChatGPT 为例 (A Comparative Study of Language between Artificial Intelligence and Human: A Case Study of ChatGPT). <em>CCL 2023</em>. <a href="https://aclanthology.org/2023.ccl-1.46/">aclanthology.org/2023.ccl-1.46</a>.</li>
-      <li id="ref-5">Muñoz-Ortiz, A., Gómez-Rodríguez, C., &amp; Vilares, D. (2024). Contrasting Linguistic Patterns in Human and LLM-Generated News Text. <em>Artificial Intelligence Review</em>, 57, 265. <a href="https://arxiv.org/abs/2308.09067">arXiv:2308.09067</a>.</li>
-      <li id="ref-6">Reinhart, A., Markey, B., Laudenbach, M., Pantusen, K., Yurko, R., Weinberg, G., &amp; Brown, D. W. (2025). Do LLMs write like humans? Variation in grammatical and rhetorical styles. <em>PNAS</em>, 122(8), e2422455122. <a href="https://doi.org/10.1073/pnas.2422455122">doi:10.1073/pnas.2422455122</a>.</li>
-      <li id="ref-7">Zamaraeva, O., Flickinger, D., Bond, F., &amp; Gómez-Rodríguez, C. (2025). Comparing LLM-generated and human-authored news text using formal syntactic theory. <em>ACL 2025</em>. <a href="https://aclanthology.org/2025.acl-long.443/">aclanthology.org/2025.acl-long.443</a>.</li>
-      <li id="ref-8">Yang, Q., Luo, Z., Mao, Z., Wu, Z., Cheng, X., &amp; Chen, H. (2026). C-HAT-Bench: Benchmarking Chinese AI-Text Detection Beyond Fully Generated Text. <a href="https://arxiv.org/abs/2609.32770">arXiv:2609.32770</a>.</li>
-    </ol>
   </div>
 </article>

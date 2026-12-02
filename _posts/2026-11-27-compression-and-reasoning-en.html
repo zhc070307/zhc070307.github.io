@@ -1,195 +1,93 @@
 ---
 layout: article
-title: "Compression, Reasoning Unfolding, and World Models: Working Notes on “Compression Is Intelligence”"
+title: "Compression, Reasoning, and World Models: A Few Notes on “Compression Is Intelligence”"
 date: 2026-11-27 12:00:00 +0800
 lang: en
 other_lang: zh-CN
 translation: /2026/11/27/compression-and-reasoning.html
 translation_label: 中文版
 topic: Representation and reasoning
-subject: "Working notes · Representation & reasoning"
-description: Working notes on what information-theoretic and circuit-complexity results establish for “compression as intelligence,” alongside open questions on logical depth, RLVR capability boundaries, self-bootstrapping, and world models.
+subject: "Notes · Representation & reasoning"
+description: "Personal notes on three questions raised by “compression is intelligence”: multi-step reasoning, pre-training vs. post-training loops, and physical world models."
 deck: >-
-  Reviewing what is formally and empirically established under the “compression as intelligence” view, then examining three open boundaries: static compression versus multi-step reasoning unfolding, pre-training versus RLVR post-training and self-bootstrapping loops, and surface-token versus latent-space prediction in physical world models.
+  Three questions that arise from “compression is intelligence”: how static compression relates to multi-step reasoning, whether pre-training and post-training form a feedback loop, and what models should compress in the physical world.
 ---
-
-<details class="toc">
-  <summary>Table of Contents</summary>
-  <ul>
-    <li><a href="#sec-static">1. Static Compression and Predictive Equivalence: What Is Established</a></li>
-    <li><a href="#sec-depth">2. Static Compression vs. Multi-Step Reasoning: Logical Depth and Serial Computation</a></li>
-    <li><a href="#sec-rlvr">3. Pre-Training, RLVR Post-Training, and Self-Bootstrapping Loops</a>
-      <ul>
-        <li><a href="#sec-rlvr-boundary">3.1 Does RLVR Expand Base Capability Boundaries?</a></li>
-        <li><a href="#sec-bootstrap">3.2 Unfolding–Recompression Loops and Collapse Risks</a></li>
-      </ul>
-    </li>
-    <li><a href="#sec-world-models">4. Extending to World Models: Surface Tokens vs. Latent Prediction</a></li>
-    <li><a href="#sec-refs">References</a></li>
-  </ul>
-</details>
 
 <article>
   <div class="prose">
     <p>
-      Treating statistical learning as data compression has a long lineage, from Solomonoff induction (<a class="cite" href="#ref-1">Solomonoff, 1964</a>) and the Minimum Description Length principle (<a class="cite" href="#ref-2">Rissanen, 1978</a>) to the Hutter Prize (<a class="cite" href="#ref-3">Hutter, 2006</a>). As large language models demonstrated broad generalization from next-token prediction, the compression perspective returned as a prominent organizing lens: better predictive distributions yield shorter lossless codelengths (<a class="cite" href="#ref-4">Delétang et al., 2024</a>; <a class="cite" href="#ref-5">Huang et al., 2024</a>).
+      “Compression is intelligence” is a common lens for understanding large language models (LLMs). In information theory, predicting the next token accurately is mathematically equivalent to lossless data compression. <a href="https://arxiv.org/abs/2309.10668">Delétang et al. (2024)</a> verified this equivalence directly by pairing frozen LLMs with arithmetic coding. <a href="https://arxiv.org/abs/2404.09937">Huang et al. (2024)</a> also observed an almost linear correlation between lossless compression efficiency and aggregate benchmark scores across open LLMs.
     </p>
     <p>
-      Rather than summarizing a single paper, these notes organize three questions where a purely static compression view runs into friction: (1) how static compression relates to dynamic multi-step reasoning; (2) how pre-training, reinforcement learning with verifiable rewards (RLVR), and iterative self-training divide labor; and (3) what compression means when moving from language to physical world models. Established theorems and empirical findings are cited with their scope; broader conceptual syntheses are explicitly marked as working conjectures or open questions.
+      Push this view one step further, however, and three questions appear: how does static compression cover multi-step reasoning, what is the division of labor between pre-training and post-training, and what should a model compress once it leaves language for the physical world? These notes record my thoughts on those three questions. Claims backed by existing papers cite their sources; the rest are personal conjectures and open questions.
     </p>
 
-    <h2 id="sec-static">1. Static Compression and Predictive Equivalence: What Is Established</h2>
+    <h2 id="sec-depth">1. Static Compression and Dynamic Reasoning</h2>
     <p>
-      Under Shannon source coding, autoregressive probabilistic modeling is formally equivalent to lossless data compression. Given a sequence $x_{1:T} = (x_1, \dots, x_T)$ and a parameterized autoregressive model $p_\theta(x_{1:T}) = \prod_{t=1}^T p_\theta(x_t \mid x_{\lt t})$, pairing the model with arithmetic coding yields a lossless bitstream whose expected length satisfies:
-    </p>
-    $$L_\theta(x_{1:T}) = -\sum_{t=1}^T \log_2 p_\theta(x_t \mid x_{\lt t}) + O(1).$$
-    <p>
-      Minimizing cross-entropy during pre-training is therefore equivalent to minimizing expected codelength under the training distribution (<a class="cite" href="#ref-4">Delétang et al., 2024</a>). Once model parameter storage is accounted for, total compression reflects an MDL trade-off between model description length and residual data codelength.
+      “Compression is intelligence” explains static knowledge cleanly: instead of memorizing surface statistics, a model extracts compact underlying rules. On multi-step reasoning tasks such as mathematical proofs or complex programming, however, compression alone is not enough. Compression measures only how concisely the rules can be stated, not how many computational steps it takes to derive a specific answer from those rules—even with minimal axioms or syntax, a new proof or a working program remains implicit and cannot be read off in one step; it must unfold serially over time.
     </p>
     <p>
-      Recent theoretical and empirical work supports this connection along three complementary axes:
+      Charles Bennett's notion of <strong>Logical Depth</strong> (1988) separates those two axes. An object's complexity depends not only on the length of its shortest description, but also on how many computational steps it takes to generate the object from that description. An all-zeros string and pure random noise are both “shallow.” By contrast, structures produced by non-trivial deduction or physical evolution can have short rules yet require many steps to unfold.
+    </p>
+    <p>
+      Transformer models exhibit a related split. Theoretical work shows that fixed-depth Transformers without intermediate steps face depth limits in a single forward pass. Allowing a model to generate intermediate chain-of-thought (CoT) tokens lets a fixed-depth network perform serial computation (e.g., <a href="https://arxiv.org/abs/2402.12875">Li et al., 2024</a>).
+    </p>
+    <p>
+      Based on these observations, I tend to view representation and reasoning as a <strong>division of labor across space and time</strong>:
     </p>
     <ul>
-      <li><strong>General-purpose predictors as lossless compressors:</strong> <a class="cite" href="#ref-4">Delétang et al. (2024)</a> coupled frozen LLMs directly to arithmetic coding. Excluding parameter storage overhead, Chinchilla 70B compressed ImageNet patches ($43.4\%$) and LibriSpeech audio ($16.4\%$) more tightly than domain-specific lossless codecs such as PNG ($58.5\%$) and FLAC ($30.3\%$); including parameter size introduces a direct trade-off between model scale and dataset size.</li>
-      <li><strong>Empirical correlation with benchmark performance:</strong> <a class="cite" href="#ref-5">Huang et al. (2024)</a> evaluated 31 public LLMs across 12 benchmarks spanning knowledge, commonsense, code, and math, finding an approximately linear correlation between external-corpus lossless compression efficiency (bits per character) and aggregate benchmark scores.</li>
-      <li><strong>Low-dimensional structure and closed-loop rate distortion:</strong> On the representation-learning side, <a class="cite" href="#ref-6">Ma et al. (2022)</a> proposed parsimony (compressing high-dimensional data onto structured low-dimensional manifolds via rate reduction) and self-consistency (closed-loop auto-encoding feedback) as two organizing principles for representation learning.</li>
+      <li><strong>Compression handles space:</strong> it determines how cleanly a model abstracts regularities and how closely internal representations match the structure of a problem.</li>
+      <li><strong>Reasoning handles time:</strong> when a single forward pass cannot compute the answer in one step, the model spends test-time compute unfolding, searching, and verifying inside those representations.</li>
     </ul>
     <p>
-      The scope of these results is equally clear. Predictive equivalence and benchmark correlations show that compression efficiency tracks broad capability across current LLMs, but they <strong>do not establish that static compression accounts for all aspects of intelligence</strong>. Cross-entropy measures average codelength over a distribution; it neither determines how many computational steps are needed to derive a specific answer from a compact representation at test time, nor guarantees that compressed internal structure can be reliably read out on demand.
+      In this picture, compression and reasoning constrain each other. Tighter compression relies less on rote lookup, so solving a specific problem requires more unfolding at inference time. Conversely, internal representations that align more closely with problem structure should reduce wasted search. Whether tighter representations actually reduce test-time search steps in trained LLMs remains untested.
     </p>
 
-    <h2 id="sec-depth">2. Static Compression vs. Multi-Step Reasoning: Logical Depth and Serial Computation</h2>
+    <h2 id="sec-rlvr">2. Pre-Training, Post-Training, and a Feedback Loop</h2>
     <p>
-      In algorithmic information theory, Kolmogorov complexity $K(x)$ measures the length of the shortest program that outputs $x$—a strictly <strong>static</strong> quantity. Both trivial regular strings (e.g., all zeros) and intricate deductive or physical structures can have small $K(x)$, whereas random noise has maximal $K(x)$ without encoding useful structure.
+      Mapping static representation and dynamic unfolding onto current LLM pipelines suggests a simple guess: pre-training compresses world structure into weights, while post-training teaches the model how to unfold and search at inference time. That guess comes from the gap in supervision density. Pre-training predicts every token over large corpora and receives a gradient at every position. By contrast, reinforcement learning with verifiable rewards (RLVR, as in <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1-Zero</a>) often returns a single binary right/wrong signal after thousands of generated tokens.
     </p>
     <p>
-      <strong>Logical Depth</strong> (<a class="cite" href="#ref-7">Bennett, 1988</a>) separates description length from execution cost: the depth $D_s(x)$ of a string $x$ at significance level $s$ is the minimum computation time required by a universal Turing machine to generate $x$ from a near-minimal program of length at most $K(x) + s$. Both trivial strings (low $K$, low depth) and random strings (high $K$, low depth) are shallow; objects embedding substantial deductive or physical history have high logical depth. Bennett's slow-growth law further proves that no fast deterministic process can transform a shallow object into a deep one.
-    </p>
-    <p>
-      This separation has direct formal counterparts in the circuit-complexity analysis of Transformers:
+      Even so, the claim that post-training cannot exceed the base model's capability ceiling is not settled. Recent studies point in different directions:
     </p>
     <ul>
-      <li><strong>Single-pass depth limits:</strong> Constant-depth, finite-precision decoder-only Transformers without intermediate generated tokens are restricted to parallel circuit classes such as $\mathsf{TC}^0$ (<a class="cite" href="#ref-8">Merrill &amp; Sabharwal, 2024</a>; <a class="cite" href="#ref-9">Feng et al., 2023</a>; <a class="cite" href="#ref-10">Li et al., 2024</a>). Under standard complexity assumptions ($\mathsf{TC}^0 \neq \mathsf{NC}^1$), a single forward pass of fixed depth cannot compute inherently serial problems such as general arithmetic evaluation, graph connectivity, or dynamic programming.</li>
-      <li><strong>Serial computation via Chain-of-Thought (CoT):</strong> <a class="cite" href="#ref-10">Li et al. (2024)</a> proved that with $T$ intermediate CoT steps, constant-depth Transformers with $O(\log n)$ embedding dimension can simulate any Boolean circuit of size $T$. <a class="cite" href="#ref-8">Merrill &amp; Sabharwal (2024)</a> characterized expressivity by CoT length: logarithmic steps yield modest gains, linear steps recognize all regular languages, and polynomial steps match $\mathsf{P}$. <a class="cite" href="#ref-9">Feng et al. (2023)</a> established matching upper and lower bounds for arithmetic and dynamic programming tasks.</li>
+      <li><a href="https://arxiv.org/abs/2504.13837">Yue et al. (2025)</a> evaluated $\text{pass}@k$ at large sampling budgets and found that standard RLVR improves $\text{pass}@1$, while base models often match or surpass RLVR as $k$ grows.</li>
+      <li><a href="https://arxiv.org/abs/2505.24864">ProRL</a> attributes that plateau to short training runs and entropy collapse; when RL runs longer with KL regularization, models reach high success rates on tasks where base $\text{pass}@k = 0$.</li>
+      <li><a href="https://arxiv.org/abs/2506.14245">Zheng et al. (2025)</a> argue that plain $\text{pass}@k$ credits lucky answers produced by flawed reasoning chains, which inflates base-model scores.</li>
     </ul>
     <p>
-      Putting logical depth alongside Transformer complexity theorems motivates a <strong>working conjecture</strong> (a conceptual organizing frame, not an experimentally verified law) that divides representation and reasoning across space and time:
+      For now, “pre-training builds representations and post-training learns unfolding” works only as a rough intuition, not a strict boundary.
+    </p>
+    <p>
+      Compression and unfolding can also run in a loop. AlphaZero established a clear feedback loop: a neural network supplies static intuition, Monte Carlo tree search spends time discovering better moves, and training distills those moves back into the network so the next search starts from a stronger baseline. Self-training loops in LLMs (such as <a href="https://arxiv.org/abs/2203.14465">STaR</a>) and feeding verified synthetic reasoning traces back into training follow the same logic: patterns that once required explicit multi-step search get compressed back into weights as direct intuition, freeing test-time budget for harder problems.
+    </p>
+    <p>
+      Two limits constrain this loop:
     </p>
     <ul>
-      <li><strong>Compression (space):</strong> governs how compactly and faithfully a model encodes underlying regularities in its parameters and hidden geometry.</li>
-      <li><strong>Reasoning (time):</strong> governs whether the model can unfold intermediate states (via explicit tokens or recurrent latent computation) to execute, search, and verify when the problem's logical depth exceeds single-pass architectural depth.</li>
+      <li><strong>Missing verification causes model collapse:</strong> repeatedly training a model on its own outputs without reliable external verification trims distribution tails and degrades performance (<a href="https://www.nature.com/articles/s41586-024-07566-y">Shumailov et al., 2024</a>).</li>
+      <li><strong>Fixed depth bounds one-step compression:</strong> as long as forward-pass depth is fixed, derivations with high logical depth cannot all collapse into single-step intuition.</li>
     </ul>
     <p>
-      Under this framing, tighter compression avoids rote lookup at the cost of requiring test-time unfolding, whereas representations better aligned with the problem's structure may require less search. Still, the circuit theorems above are worst-case expressivity bounds; whether tighter learned representations monotonically reduce test-time reasoning steps in trained LLMs remains an open empirical hypothesis.
+      How many rounds this loop can sustain in LLMs remains an open question.
     </p>
 
-    <h2 id="sec-rlvr">3. Pre-Training, RLVR Post-Training, and Self-Bootstrapping Loops</h2>
+    <h2 id="sec-world-models">3. Moving to the Physical World: Surface Details vs. Latent Space</h2>
     <p>
-      Mapping static representation and dynamic unfolding onto modern LLM training pipelines suggests a natural hypothesis: pre-training primarily shapes the underlying representation, while post-training mostly learns how to search and unfold over that representation. The intuition comes from the contrast in supervision density. Pre-training supplies dense token-level cross-entropy gradients across massive corpora, whereas reinforcement learning with verifiable rewards (RLVR, as in DeepSeek-R1-Zero; <a class="cite" href="#ref-11">DeepSeek-AI, 2025</a>) often provides a single binary outcome signal after thousands of generated tokens.
+      Everything in the first two sections stays inside language. Yet language is already a lossy human compression of the physical world. Many continuous physical details—such as how a soft object deforms under finger pressure, or the exact geometry of a block tipping past its support edge—are difficult to describe precisely in discrete words.
     </p>
-
-    <h3 id="sec-rlvr-boundary">3.1 Does RLVR Expand Base Capability Boundaries?</h3>
     <p>
-      Whether post-training is strictly bounded by the base model's existing distribution is actively contested in recent empirical studies and remains unsettled:
-    </p>
-
-    <div class="table-wrap">
-      <div class="table-caption"><strong>Table 1</strong> · Three empirical positions on whether RLVR expands reasoning capability beyond the base model.</div>
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Study</th>
-            <th>Evaluation Setup</th>
-            <th>Key Finding</th>
-            <th>Position on Capability Expansion</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><a class="cite" href="#ref-12">Yue et al. (2025)</a></td>
-            <td>Large-$k$ $\text{pass}@k$ across math, code, and visual reasoning</td>
-            <td>RLVR leads strongly at small $k$ ($\text{pass}@1$), but base models catch up or surpass RLVR models at large $k$; distillation introduces new patterns whereas standard RLVR narrows exploration diversity.</td>
-            <td>Standard RLVR mainly sharpens sampling efficiency over paths already supported by the base model.</td>
-          </tr>
-          <tr>
-            <td><a class="cite" href="#ref-13">Liu et al. (2025)</a> (ProRL)</td>
-            <td>Prolonged RL with strict KL control, periodic reference resets, and diverse task suites</td>
-            <td>Attributes early plateaus to short RL horizons and entropy collapse; prolonged, regularized RL achieves high accuracy on tasks where base $\text{pass}@k = 0$.</td>
-            <td>Prolonged, well-regularized RL can populate solution regions inaccessible to base sampling.</td>
-          </tr>
-          <tr>
-            <td><a class="cite" href="#ref-14">Zheng et al. (2025)</a> (CoT-Pass@K)</td>
-            <td><code>CoT-Pass@K</code> requiring both final answer and intermediate reasoning steps to be verified</td>
-            <td>Notes that plain $\text{pass}@k$ credits lucky final answers from flawed chains; under <code>CoT-Pass@K</code>, RLVR outperforms base models across sampling budgets. Subsequent multilingual audits (<a class="cite" href="#ref-15">arXiv:2609.32622, 2026</a>) caution that LLM judges introduce their own noise.</td>
-            <td>Final-answer $\text{pass}@k$ crossover curves alone do not settle whether true reasoning boundaries expanded.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <p>
-      Taken together, the safer conclusion is narrower: short-horizon RLVR prone to entropy collapse often acts primarily as distribution sharpening, whereas the extent to which prolonged, entropy-preserving RL can synthesize genuinely novel reasoning strategies beyond base-model support remains an active empirical question.
-    </p>
-
-    <h3 id="sec-bootstrap">3.2 Unfolding–Recompression Loops and Collapse Risks</h3>
-    <p>
-      Static representations and dynamic unfolding need not interact in only one direction. Feeding successful search traces back into parameter training—a cycle of compression $\to$ unfolding $\to$ re-compression—has an established lineage across both game-playing and language modeling:
+      Once models move beyond pure text toward physical world modeling, “what to compress” splits into two approaches:
     </p>
     <ul>
-      <li><strong>Search-to-network distillation:</strong> Expert Iteration (<a class="cite" href="#ref-16">Anthony et al., 2017</a>) and AlphaZero (<a class="cite" href="#ref-17">Silver et al., 2018</a>) alternate a neural prior (static intuition) with Monte Carlo Tree Search (dynamic unfolding), distilling improved search policies back into the network so subsequent search begins from a stronger prior.</li>
-      <li><strong>Self-training and CoT internalization in LLMs:</strong> STaR (<a class="cite" href="#ref-18">Zelikman et al., 2022</a>) and ReST (<a class="cite" href="#ref-19">Gulcehre et al., 2023</a>) iteratively filter model-generated reasoning traces by correctness and fine-tune on successful paths. <a class="cite" href="#ref-20">Deng et al. (2024)</a> further demonstrated step-wise CoT internalization, gradually stripping explicit intermediate tokens so multi-step derivations are re-compressed into implicit hidden-state computation—while observing degradation when removal outpaces network capacity.</li>
+      <li><strong>Native autoregressive multimodal models:</strong> place images, video, and text inside one prediction framework trained with cross-entropy. Optimization stays stable without representational collapse, and visual perception sits in the same model as text chain-of-thought. The cost is that predicting raw pixels or low-level visual tokens forces model capacity onto physically unpredictable surface variation such as moving leaves or water reflections.</li>
+      <li><strong>Latent predictive architectures (JEPA):</strong> Yann LeCun argues for dropping pixel reconstruction and predicting target representations only in an abstract latent space (as in <a href="https://arxiv.org/abs/2506.09985">V-JEPA 2</a>), allowing the encoder to discard irrelevant surface noise. The cost is defending explicitly against representational collapse, and latent vectors are harder to inspect and debug than text or pixels.</li>
     </ul>
     <p>
-      Incorporating verified synthetic reasoning traces into mid-training or next-generation pre-training extends this lineage at scale. Two documented constraints bound how far such loops can go. First, recursive training on unverified or unfiltered synthetic outputs erodes distribution tails and induces model collapse (<a class="cite" href="#ref-21">Shumailov et al., 2024</a>). Second, because fixed-depth forward passes face the circuit bounds noted in Section 2, not every high-depth derivation can be losslessly collapsed into single-step intuition. Measuring how much reasoning depth can be re-compressed without narrowing exploration remains an open empirical problem.
-    </p>
-
-    <h2 id="sec-world-models">4. Extending to World Models: Surface Tokens vs. Latent Prediction</h2>
-    <p>
-      Extending the compression lens from language to physical world modeling foregrounds a different question: <strong>what representation space should the predictive objective compress?</strong> Two architectural paradigms represent distinct bets:
-    </p>
-    <ul>
-      <li><strong>Autoregressive multimodal token prediction:</strong> Maps images, video, and text into a shared sequence of discrete tokens (or continuous visual patches fed into an autoregressive Transformer backbone) trained with cross-entropy. Its strength is optimization stability—no representational collapse—and seamless integration between visual inputs and language CoT. Its vulnerability, emphasized by <a class="cite" href="#ref-22">LeCun (2022)</a>, is that pixel-level or fine-grained visual tokens contain large amounts of physically unpredictable surface variation (e.g., rustling foliage, specular water reflections), forcing predictive capacity onto irrelevant stochastic detail.</li>
-      <li><strong>Joint-Embedding Predictive Architectures (JEPA):</strong> Proposed by <a class="cite" href="#ref-22">LeCun (2022)</a> and instantiated in I-JEPA (<a class="cite" href="#ref-23">Assran et al., 2023</a>) and V-JEPA 2 (<a class="cite" href="#ref-24">Assran et al., 2025</a>), JEPA predicts masked or future target representations strictly in an abstract latent space using stop-gradient / EMA target encoders, allowing the encoder to discard unpredictable pixel detail. V-JEPA 2 showed that an action-free video backbone can be adapted with modest robotic interaction data into an action-conditioned planner (V-JEPA 2-AC). The trade-offs are anti-collapse complexity and the lack of directly interpretable outputs without separate readout heads or planners.</li>
-    </ul>
-    <p>
-      Existing benchmarks show that neither paradigm has solved general intuitive physics. On IntPhys 2 (<a class="cite" href="#ref-25">Bordes et al., 2025</a>), which evaluates object permanence, immutability, spatio-temporal continuity, and solidity under complex scenes and camera motion, humans score near ceiling while most video and multimodal models drop near chance ($50\%$); V-JEPA 2 leads among tested predictive models yet reaches only $\approx 57.5\%$ overall. Likewise, frozen-feature probing across video pretraining paradigms (<a class="cite" href="#ref-26">Punzo et al., 2026</a>) shows performance varying substantially by dataset and probe architecture, with no single model family dominating across the board.
+      Neither approach has solved general intuitive physics. On <a href="https://arxiv.org/abs/2506.09849">IntPhys 2</a>, which adds moving cameras and complex occlusions, humans perform near ceiling while most video and multimodal models drop near random guessing ($50\%$); the strongest predictive model tested, V-JEPA 2, reaches only about $57.5\%$ overall.
     </p>
     <p>
-      Rather than debating world-model architectures in the abstract, these gaps point to a narrower testable question: when multimodal LLMs fail on concrete physical stability judgments, do their visual representations lack the relevant geometric cues, or are linearly decodable cues present internally yet failing to reach zero-shot answers? We examine that boundary empirically in a companion study on Falling Tower.
+      For me, this broad architectural debate narrows to a smaller, directly testable question: when a multimodal LLM gets a concrete stability judgment wrong, did its visual representation fail to compress the geometric cues, or are those cues already inside the model and failing to read out zero-shot? We ran a set of controlled experiments on Falling Tower to test that question, documented in a <a href="{{ '/2026/11/27/cross-modal-physical-memory-en.html' | relative_url }}">separate empirical blog post</a>.
     </p>
-
-    <p class="companion-note">
-      Companion empirical study: <a href="{{ '/2026/11/27/cross-modal-physical-memory-en.html' | relative_url }}">Can Cross-Modal Linear Injection Awaken Physical “Dark Memories” in Multimodal LLMs?</a>
-    </p>
-
-    <h2 id="sec-refs">References</h2>
-    <ol class="references">
-      <li id="ref-1">Solomonoff, R. J. (1964). A formal theory of inductive inference. Part I &amp; Part II. <em>Information and Control</em>, 7(1–2), 1–22, 224–254.</li>
-      <li id="ref-2">Rissanen, J. (1978). Modeling by shortest data description. <em>Automatica</em>, 14(5), 465–471.</li>
-      <li id="ref-3">Hutter, M. (2006). The Hutter Prize for Compressing Human Knowledge. <a href="http://prize.hutter1.net/">prize.hutter1.net</a>.</li>
-      <li id="ref-4">Delétang, G., Ruoss, A., Duquenne, P.-A., Catt, E., Genewein, T., Mattern, C., Grau-Moya, J., Wenliang, L. K., Aitchison, M., Orseau, L., Hutter, M., &amp; Veness, J. (2024). Language Modeling Is Compression. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2309.10668">arXiv:2309.10668</a>.</li>
-      <li id="ref-5">Huang, Y., Zhang, J., Shan, Z., &amp; He, J. (2024). Compression Represents Intelligence Linearly. <em>COLM 2024</em>. <a href="https://arxiv.org/abs/2404.09937">arXiv:2404.09937</a>.</li>
-      <li id="ref-6">Ma, Y., Tsao, D., &amp; Shum, H.-Y. (2022). On the Principles of Parsimony and Self-Consistency for the Emergence of Intelligence. <em>Frontiers of Information Technology &amp; Electronic Engineering</em>. <a href="https://arxiv.org/abs/2207.04630">arXiv:2207.04630</a>.</li>
-      <li id="ref-7">Bennett, C. H. (1988). Logical Depth and Physical Complexity. In R. Herken (Ed.), <em>The Universal Turing Machine: A Half-Century Survey</em>, pp. 227–257. Oxford University Press.</li>
-      <li id="ref-8">Merrill, W., &amp; Sabharwal, A. (2024). The Expressive Power of Transformers with Chain of Thought. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2310.07923">arXiv:2310.07923</a>.</li>
-      <li id="ref-9">Feng, G., Zhang, B., Gu, Y., Ye, H., He, D., &amp; Wang, L. (2023). Towards Revealing the Mystery behind Chain of Thought: A Theoretical Perspective. <em>NeurIPS 2023</em>. <a href="https://arxiv.org/abs/2305.15408">arXiv:2305.15408</a>.</li>
-      <li id="ref-10">Li, Z., Liu, H., Zhou, D., &amp; Ma, T. (2024). Chain of Thought Empowers Transformers to Solve Inherently Serial Problems. <em>ICLR 2024</em>. <a href="https://arxiv.org/abs/2402.12875">arXiv:2402.12875</a>.</li>
-      <li id="ref-11">DeepSeek-AI (2025). DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. <a href="https://arxiv.org/abs/2501.12948">arXiv:2501.12948</a>.</li>
-      <li id="ref-12">Yue, Y., Chen, Z., Lu, R., Zhao, A., Wang, Z., Song, S., &amp; Huang, G. (2025). Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model? <em>NeurIPS 2025</em>. <a href="https://arxiv.org/abs/2504.13837">arXiv:2504.13837</a>.</li>
-      <li id="ref-13">Liu, M., Diao, S., Lu, X., Hu, J., Dong, X., Choi, Y., Kautz, J., &amp; Dong, Y. (2025). ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models. <a href="https://arxiv.org/abs/2505.24864">arXiv:2505.24864</a>.</li>
-      <li id="ref-14">Zheng, S., et al. (2025). Reinforcement Learning with Verifiable Rewards Implicitly Incentivizes Correct Reasoning in Base LLMs. <a href="https://arxiv.org/abs/2506.14245">arXiv:2506.14245</a>.</li>
-      <li id="ref-15">Does CoT-Pass@k Really Check the CoT? A Multilingual Mathematical Audit (2026). <a href="https://arxiv.org/abs/2609.32622">arXiv:2609.32622</a>.</li>
-      <li id="ref-16">Anthony, T., Tian, Z., &amp; Barber, D. (2017). Thinking Fast and Slow with Deep Learning and Tree Search. <em>NeurIPS 2017</em>. <a href="https://arxiv.org/abs/1705.08439">arXiv:1705.08439</a>.</li>
-      <li id="ref-17">Silver, D., Hubert, T., Schrittwieser, J., Antonoglou, I., Lai, M., Guez, A., Lanctot, M., Sifre, L., Kumaran, D., Graepel, T., Lillicrap, T., Simonyan, K., &amp; Hassabis, D. (2018). A general reinforcement learning algorithm that masters chess, shogi, and Go through self-play. <em>Science</em>, 362(6419), 1140–1144.</li>
-      <li id="ref-18">Zelikman, E., Wu, Y., Mu, J., &amp; Goodman, N. D. (2022). STaR: Bootstrapping Reasoning With Reasoning. <em>NeurIPS 2022</em>. <a href="https://arxiv.org/abs/2203.14465">arXiv:2203.14465</a>.</li>
-      <li id="ref-19">Gulcehre, C., Paine, T. L., Srinivasan, S., Konyushkova, K., Weerts, L., Sharma, A., Siddhant, A., Ahern, A., Wang, M., Gu, C., Macherey, W., Doucet, A., Firat, O., &amp; de Freitas, N. (2023). Reinforced Self-Training (ReST) for Language Modeling. <a href="https://arxiv.org/abs/2308.08998">arXiv:2308.08998</a>.</li>
-      <li id="ref-20">Deng, Y., Choi, Y., &amp; Shieber, S. (2024). From Explicit CoT to Implicit CoT: Learning to Internalize CoT Step by Step. <a href="https://arxiv.org/abs/2405.14838">arXiv:2405.14838</a>.</li>
-      <li id="ref-21">Shumailov, I., Shumaylov, Z., Zhao, Y., Papernot, N., Anderson, R., &amp; Gal, Y. (2024). AI models collapse when trained on recursively generated data. <em>Nature</em>, 631, 755–759.</li>
-      <li id="ref-22">LeCun, Y. (2022). A Path Towards Autonomous Machine Intelligence. <em>OpenReview</em>. <a href="https://openreview.net/forum?id=BZ5a1r-kVsf">openreview.net/forum?id=BZ5a1r-kVsf</a>.</li>
-      <li id="ref-23">Assran, M., Duval, Q., Misra, I., Bojanowski, P., Vincent, P., Rabbat, M., LeCun, Y., &amp; Ballas, N. (2023). Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture. <em>CVPR 2023</em>. <a href="https://arxiv.org/abs/2301.08243">arXiv:2301.08243</a>.</li>
-      <li id="ref-24">Assran, M., et al. (2025). V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning. <a href="https://arxiv.org/abs/2506.09985">arXiv:2506.09985</a>.</li>
-      <li id="ref-25">Bordes, F., Garrido, Q., et al. (2025). IntPhys 2: Benchmarking Intuitive Physics Understanding in Complex Synthetic Environments. <a href="https://arxiv.org/abs/2506.09849">arXiv:2506.09849</a>.</li>
-      <li id="ref-26">Punzo, S., Caselli, N., Pantelidis, I., Massafra, F., Lo Sardo, S., &amp; Salehi, M. (2026). How Do Video Foundation Models Encode Intuitive Physics? Probing Across Pretraining Paradigms. <a href="https://arxiv.org/abs/2606.09646">arXiv:2606.09646</a>.</li>
-    </ol>
   </div>
 </article>
